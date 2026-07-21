@@ -31,7 +31,7 @@ CREATE TABLE budget_allocations (
     ministry_id         INTEGER NOT NULL REFERENCES ministries(id)      ON DELETE RESTRICT,
     financial_year_id   INTEGER NOT NULL REFERENCES financial_years(id) ON DELETE RESTRICT,
     vote_head           TEXT NOT NULL,
-    allocated_amount    INTEGER NOT NULL CHECK (allocated_amount >= 0),
+    allocated_amount    BIGINT NOT NULL CHECK (allocated_amount >= 0),
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_budget_allocations_ministry_year_vote
         UNIQUE (ministry_id, financial_year_id, vote_head)
@@ -46,7 +46,7 @@ CREATE TABLE disbursements (
     ministry_id         INTEGER NOT NULL REFERENCES ministries(id)      ON DELETE RESTRICT,
     financial_year_id   INTEGER NOT NULL REFERENCES financial_years(id) ON DELETE RESTRICT,
     quarter             TEXT NOT NULL CHECK (quarter IN ('Q1', 'Q2', 'Q3', 'Q4')),
-    amount_disbursed    INTEGER NOT NULL CHECK (amount_disbursed >= 0),
+    amount_disbursed    BIGINT NOT NULL CHECK (amount_disbursed >= 0),
     cob_approved        BOOLEAN NOT NULL DEFAULT FALSE,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_disbursements_ministry_year_quarter

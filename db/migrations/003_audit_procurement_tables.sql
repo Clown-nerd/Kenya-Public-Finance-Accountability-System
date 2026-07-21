@@ -14,7 +14,7 @@ CREATE TABLE audit_findings (
     id SERIAL PRIMARY KEY,
     audit_report_id INTEGER NOT NULL REFERENCES audit_reports(id) ON DELETE CASCADE,
     finding_type TEXT NOT NULL,
-    amount INTEGER,
+    amount BIGINT,
     description TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'unresolved' CHECK (status IN ('resolved', 'unresolved')),
     repeat_flag BOOLEAN NOT NULL DEFAULT FALSE,
@@ -26,7 +26,7 @@ CREATE TABLE procurement_records (
     ppra_reference TEXT NOT NULL UNIQUE,
     ministry_id INTEGER NOT NULL REFERENCES ministries(id) ON DELETE RESTRICT,
     supplier_name TEXT NOT NULL,
-    contract_value INTEGER NOT NULL CHECK (contract_value > 0),
+    contract_value BIGINT NOT NULL CHECK (contract_value > 0),
     award_date DATE NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

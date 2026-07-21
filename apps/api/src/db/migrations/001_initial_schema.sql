@@ -28,7 +28,7 @@ CREATE TABLE budget_allocations (
     ministry_id         INTEGER NOT NULL REFERENCES ministries(id)      ON DELETE RESTRICT,
     financial_year_id   INTEGER NOT NULL REFERENCES financial_years(id) ON DELETE RESTRICT,
     vote_head           TEXT NOT NULL,
-    allocated_amount    INTEGER NOT NULL CHECK (allocated_amount >= 0),
+    allocated_amount    BIGINT NOT NULL CHECK (allocated_amount >= 0),
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_budget_allocations_ministry_year_vote
         UNIQUE (ministry_id, financial_year_id, vote_head)
@@ -40,7 +40,7 @@ CREATE TABLE disbursements (
     ministry_id         INTEGER NOT NULL REFERENCES ministries(id)      ON DELETE RESTRICT,
     financial_year_id   INTEGER NOT NULL REFERENCES financial_years(id) ON DELETE RESTRICT,
     quarter             TEXT NOT NULL CHECK (quarter IN ('Q1', 'Q2', 'Q3', 'Q4')),
-    amount_disbursed    INTEGER NOT NULL CHECK (amount_disbursed >= 0),
+    amount_disbursed    BIGINT NOT NULL CHECK (amount_disbursed >= 0),
     cob_approved        BOOLEAN NOT NULL DEFAULT FALSE,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_disbursements_ministry_year_quarter
@@ -65,7 +65,7 @@ CREATE TABLE audit_findings (
     id SERIAL PRIMARY KEY,
     audit_report_id INTEGER NOT NULL REFERENCES audit_reports(id) ON DELETE CASCADE,
     finding_type TEXT NOT NULL,
-    amount INTEGER,
+    amount BIGINT,
     description TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'unresolved' CHECK (status IN ('resolved', 'unresolved')),
     repeat_flag BOOLEAN NOT NULL DEFAULT FALSE,
@@ -78,7 +78,7 @@ CREATE TABLE procurement_records (
     ppra_reference TEXT NOT NULL UNIQUE,
     ministry_id INTEGER NOT NULL REFERENCES ministries(id) ON DELETE RESTRICT,
     supplier_name TEXT NOT NULL,
-    contract_value INTEGER NOT NULL CHECK (contract_value > 0),
+    contract_value BIGINT NOT NULL CHECK (contract_value > 0),
     award_date DATE NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
