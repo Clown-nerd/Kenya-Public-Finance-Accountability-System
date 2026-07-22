@@ -1,0 +1,15 @@
+import { z } from 'zod';
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  PORT: z.string().default('3001'),
+  DATABASE_URL: z.string().default('postgresql://kpfas:kpfas_dev@localhost:5432/kpfas_dev'),
+  REDIS_URL: z.string().default('redis://localhost:6379'),
+  JWT_SECRET: z.string().default('test-secret-minimum-32-characters-long!!'),
+  JWT_REFRESH_SECRET: z.string().default('test-refresh-minimum-32-characters-long!'),
+  ANTHROPIC_API_KEY: z.string().default('sk-ant-test-key-placeholder'),
+  PARSER_SERVICE_URL: z.string().default('http://localhost:8001'),
+  CORS_ORIGINS: z.string().default('http://localhost:5173'),
+});
+
+export const env = envSchema.parse(process.env);
