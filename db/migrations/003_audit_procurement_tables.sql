@@ -1,13 +1,16 @@
 CREATE TABLE audit_reports (
     id SERIAL PRIMARY KEY,
-    ministry_id INTEGER NOT NULL REFERENCES ministries(id) ON DELETE RESTRICT,
+    ministry_id INTEGER REFERENCES ministries(id) ON DELETE RESTRICT,
     financial_year_id INTEGER NOT NULL REFERENCES financial_years(id) ON DELETE RESTRICT,
-    source_url TEXT NOT NULL,
+    source_url TEXT NOT NULL UNIQUE,
     raw_pdf_path TEXT NOT NULL,
+    title TEXT,
+    entity_type TEXT,
+    entity_label TEXT,
+    content_hash TEXT,
     raw_parsed_json JSONB,
     parsed_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE(ministry_id, financial_year_id)
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE audit_findings (
