@@ -1,17 +1,12 @@
 BEGIN;
 
--- KPFAS Migration 002: gazette_issues table / Date: 2026-07-22
+-- KPFAS Migration 005: gazette_issues table / Date: 2026-07-22
 --
 -- Stores one row per Kenya Gazette issue fetched by the gazette scraper.
 -- There is no existing raw-document table for gazette issues in migration 001.
 -- This migration adds the minimal schema needed for Layer 2 ingestion:
 -- dedup (by source_url), content hashing (for audit_log), and enough metadata
 -- for Layer 3 AI parsing to identify appropriation-related notices.
---
--- Supplement-detection note: is_supplement is stored per-row but defaults to
--- false for all rows in the initial backfill because the Supplement flag is
--- only accessible via the site's HTMX filter (not in plain static HTML). A
--- future targeted pass can update these values without re-downloading PDFs.
 
 CREATE TABLE gazette_issues (
     id              SERIAL          PRIMARY KEY,
@@ -38,6 +33,6 @@ CREATE INDEX idx_gazette_issues_type_supplement ON gazette_issues (issue_type, i
 -- Support finding unprocessed issues efficiently
 CREATE INDEX idx_gazette_issues_parsed_at ON gazette_issues (parsed_at) WHERE parsed_at IS NULL;
 
-INSERT INTO schema_migrations (version) VALUES ('002_gazette_issues');
+INSERT INTO schema_migrations (version) VALUES ('005_gazette_issues');
 
 COMMIT;

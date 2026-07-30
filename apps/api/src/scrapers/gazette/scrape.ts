@@ -9,13 +9,10 @@
  *       td (no class)      : "Special Issue" (or empty = Weekly Issue)
  *       td (no class)      : issue number (integer string)
  *       td.cell-date       : date text, e.g. "24 December 2025"
- * (c) The Supplement flag is NOT present in the plain HTML table rows -- it is
- *     only accessible via the site's HTMX filter mechanism.  Because Nick
- *     decided to download everything within the backfill window (no pre-
- *     filtering), all rows are scraped.  isSupplement is set to false for all
- *     rows by default.  A future enhancement could make a second pass with
- *     ?supplement=true to retroactively tag supplement issues in the DB without
- *     re-downloading PDFs.
+ * (c) The Supplement flag is resolved by querying
+ *     new.kenyalaw.org/gazettes/{year}?type=supplements on the same page instance
+ *     to extract all supplement issue relative hrefs into a Set, then matching
+ *     each row from the main listing against this Set during scrapeYear().
  * (d) The PDF is at the issue detail URL + "/source.pdf", served from
  *     new.kenyalaw.org.
  */
@@ -86,6 +83,7 @@ export interface RawGazetteRow {
 export function parseGazetteRow(
   raw: RawGazetteRow,
   baseUrl: string = GAZETTE_BASE_URL,
+  isSupplement: boolean = false,
 ): { row: ScrapedGazetteRow; error?: undefined } | { row?: undefined; error: string } {
   // Extract date + issue number from the AKN URL path:
   // /akn/ke/officialGazette/2025-12-24/266/eng@2025-12-24
@@ -115,10 +113,7 @@ export function parseGazetteRow(
     issueNumber,
     gazetteDate,
     issueType,
-    // Supplement flag is not present in the plain listing HTML (HTMX-only filter).
-    // Conservative default: false. A second-pass supplement tagging run can update
-    // these records later without re-downloading PDFs.
-    isSupplement: false,
+    isSupplement,
     pdfUrl,
     sourcePageUrl,
   });
@@ -192,7 +187,24 @@ export async function extractRawRowsFromPage(page: Page): Promise<RawGazetteRow[
 export async function scrapeYear(page: Page, year: number): Promise<YearScrapeResult> {
   const result: YearScrapeResult = { year, rows: [], errors: [] };
   const url = `${GAZETTE_BASE_URL}/gazettes/${year}`;
+  const supplementUrl = `${GAZETTE_BASE_URL}/gazettes/${year}?type=supplements`;
 
+  const supplementHrefs = new Set<string>();
+
+  // First, query the supplements view on the same page instance to identify supplement rows
+  try {
+    await gotoWithRetry(page, supplementUrl);
+    const rawSupplements = await extractRawRowsFromPage(page);
+    for (const s of rawSupplements) {
+      if (s.relativeHref) {
+        supplementHrefs.add(s.relativeHref);
+      }
+    }
+  } catch (err) {
+    result.errors.push({ context: `load supplements view ${supplementUrl}`, message: String(err) });
+  }
+
+  // Then, load the full year listing
   try {
     await gotoWithRetry(page, url);
   } catch (err) {
@@ -209,7 +221,8 @@ export async function scrapeYear(page: Page, year: number): Promise<YearScrapeRe
   }
 
   for (const raw of rawRows) {
-    const parsed = parseGazetteRow(raw);
+    const isSupplement = supplementHrefs.has(raw.relativeHref);
+    const parsed = parseGazetteRow(raw, GAZETTE_BASE_URL, isSupplement);
     if (parsed.row) {
       result.rows.push(parsed.row);
     } else {
@@ -222,3 +235,4 @@ export async function scrapeYear(page: Page, year: number): Promise<YearScrapeRe
 
   return result;
 }
+

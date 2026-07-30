@@ -28,6 +28,12 @@ describe('parseGazetteRow', () => {
     });
   });
 
+  it('sets isSupplement to true when passed to parseGazetteRow', () => {
+    const result = parseGazetteRow(validRaw, 'https://new.kenyalaw.org', true);
+    expect(result.error).toBeUndefined();
+    expect(result.row?.isSupplement).toBe(true);
+  });
+
   it('parses a special issue correctly', () => {
     const raw: RawGazetteRow = {
       ...validRaw,
