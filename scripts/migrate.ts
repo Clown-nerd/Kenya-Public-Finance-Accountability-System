@@ -5,11 +5,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { env } from '../apps/api/src/lib/env.js';
+import {
+  assertContiguousMigrationFiles,
+  validateAppliedMigrationChecksums,
+} from './migration-validation.js';
 
 const migrationsDirectory = fileURLToPath(
   new URL('../apps/api/src/db/migrations/', import.meta.url),
 );
-const migrationFilenamePattern = /^(\d{3})_[a-z0-9][a-z0-9_-]*\.sql$/;
 
 interface MigrationFile {
   version: string;
@@ -22,21 +25,10 @@ async function loadMigrations(): Promise<MigrationFile[]> {
   const filenames = (await readdir(migrationsDirectory))
     .filter((filename) => filename.endsWith('.sql'))
     .sort();
+  assertContiguousMigrationFiles(filenames);
   const migrations: MigrationFile[] = [];
 
-  for (const [index, filename] of filenames.entries()) {
-    const match = migrationFilenamePattern.exec(filename);
-    if (!match) {
-      throw new Error(`Invalid migration filename: ${filename}`);
-    }
-
-    const expectedNumber = String(index + 1).padStart(3, '0');
-    if (match[1] !== expectedNumber) {
-      throw new Error(
-        `Migration numbering has a gap or duplicate: expected ${expectedNumber}, found ${match[1]} (${filename})`,
-      );
-    }
-
+  for (const filename of filenames) {
     const contents = await readFile(
       path.join(migrationsDirectory, filename),
       'utf8',
@@ -71,42 +63,10 @@ async function migrate(): Promise<void> {
     >`
       select version, checksum from schema_migrations order by version
     `;
+    validateAppliedMigrationChecksums(migrations, appliedRows);
     const applied = new Map(
       appliedRows.map((row) => [row.version, row.checksum]),
     );
-    const knownVersions = new Set(
-      migrations.map((migration) => migration.version),
-    );
-
-    for (const [version, checksum] of applied) {
-      if (!knownVersions.has(version)) {
-        throw new Error(
-          `Database contains migration ${version}, which is not present in this checkout. ` +
-            'Back up the database and reconcile its migration history before continuing.',
-        );
-      }
-      if (checksum === null) {
-        throw new Error(
-          `Migration ${version} was recorded without a checksum. ` +
-            'This legacy database needs a reviewed, backed-up migration-history conversion before it can be used.',
-        );
-      }
-    }
-
-    let highestAppliedIndex = -1;
-    for (let index = 0; index < migrations.length; index += 1) {
-      const migration = migrations[index]!;
-      if (applied.has(migration.version)) highestAppliedIndex = index;
-    }
-
-    for (let index = 0; index <= highestAppliedIndex; index += 1) {
-      const migration = migrations[index]!;
-      if (!applied.has(migration.version)) {
-        throw new Error(
-          `Applied migration history has a gap before ${migration.version}`,
-        );
-      }
-    }
 
     for (const migration of migrations) {
       const recordedChecksum = applied.get(migration.version);

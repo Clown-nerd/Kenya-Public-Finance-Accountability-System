@@ -1,5 +1,3 @@
-BEGIN;
-
 -- KPFAS Migration 001: Initial Schema
 
 -- ministries

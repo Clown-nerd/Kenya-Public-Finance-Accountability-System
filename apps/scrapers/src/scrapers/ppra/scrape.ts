@@ -16,10 +16,7 @@ const PpraApiItemSchema = z
   .object({
     contract_number: z.unknown().optional(),
     pe_id: z.unknown().optional(),
-    supplier: z
-      .object({ name: z.unknown().optional() })
-      .nullable()
-      .optional(),
+    supplier: z.object({ name: z.unknown().optional() }).nullable().optional(),
     amount: z.unknown().optional(),
     award_date: z.string().nullable().optional(),
   })
@@ -73,13 +70,17 @@ export async function fetchWithRetry(
 /**
  * Pure extraction logic outside of fetch wrapper for testability.
  */
-export function extractRowFromApiItem(item: unknown): ScrapedProcurementRow | null {
+export function extractRowFromApiItem(
+  item: unknown,
+): ScrapedProcurementRow | null {
   const rawItem = PpraApiItemSchema.parse(item);
   const ppra_reference = rawItem.contract_number;
   const ministry_id = rawItem.pe_id;
   const supplier_name = rawItem.supplier?.name;
   const contract_value = rawItem.amount;
-  const award_date = rawItem.award_date ? new Date(rawItem.award_date) : undefined;
+  const award_date = rawItem.award_date
+    ? new Date(rawItem.award_date)
+    : undefined;
 
   const parsed = ScrapedProcurementRowSchema.safeParse({
     ppra_reference,

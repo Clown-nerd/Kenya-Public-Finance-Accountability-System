@@ -9,9 +9,18 @@ import { runPpraScraper } from '../apps/scrapers/src/scrapers/ppra/scrape.js';
 
 type ScraperName = 'oag' | 'cob' | 'ppra' | 'gazette';
 
+function isScraperName(value: string | undefined): value is ScraperName {
+  return (
+    value === 'oag' ||
+    value === 'cob' ||
+    value === 'ppra' ||
+    value === 'gazette'
+  );
+}
+
 async function main(): Promise<void> {
-  const scraper = process.argv[2] as ScraperName | undefined;
-  if (!scraper || !['oag', 'cob', 'ppra', 'gazette'].includes(scraper)) {
+  const scraper = process.argv[2];
+  if (!isScraperName(scraper)) {
     throw new Error('Usage: npm run scrape:<oag|cob|ppra|gazette>');
   }
 

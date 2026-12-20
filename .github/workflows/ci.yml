@@ -7,6 +7,8 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://kpfas:kpfas_test@localhost:5432/kpfas_test
     services:
       postgres:
         image: postgres:16-alpine
@@ -31,6 +33,5 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run migrate
       - run: npm test
-        env:
-          DATABASE_URL: postgresql://kpfas:kpfas_test@localhost:5432/kpfas_test

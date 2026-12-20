@@ -2,8 +2,8 @@
 /**
  * KPFAS Service Connectivity Check
  *
- * Run this after `docker compose up -d` to confirm every service is reachable
- * before starting Layer 1 development.
+ * Run this after `docker compose up -d` to confirm PostgreSQL, Redis, and the
+ * API liveness endpoint are reachable.
  *
  * Usage:
  *   node scripts/check-connectivity.mjs
@@ -11,11 +11,8 @@
  * Exit code 0 = all services up. Exit code 1 = one or more failed.
  */
 
-import { execSync } from 'child_process';
+import { execFileSync } from 'node:child_process';
 
-const POSTGRES_URL = process.env.DATABASE_URL ?? 'postgresql://kpfas:kpfas_dev@localhost:5432/kpfas_dev';
-const REDIS_URL = process.env.REDIS_URL ?? 'redis://localhost:6379';
-const PARSER_URL = process.env.PARSER_SERVICE_URL ?? 'http://localhost:8001';
 const API_URL = `http://localhost:${process.env.PORT ?? 3001}`;
 
 let allPassed = true;
@@ -45,33 +42,48 @@ async function checkHttp(label, url) {
   }
 }
 
-function checkDocker(label, containerName) {
+function checkDocker(label, args, expectedOutput) {
   try {
-    const out = execSync(`docker inspect --format='{{.State.Health.Status}}' ${containerName} 2>/dev/null`, {
+    const out = execFileSync('docker', args, {
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'pipe'],
-    }).trim().replace(/'/g, '');
-    if (out === 'healthy') {
-      pass(`${label} (Docker: healthy)`);
+    }).trim();
+    if (out.includes(expectedOutput)) {
+      pass(label);
     } else {
-      fail(`${label} (Docker)`, `container state is '${out}' — expected 'healthy'`);
+      fail(label, `unexpected command output: ${out}`);
     }
   } catch {
-    fail(`${label} (Docker)`, 'container not found — is docker compose up?');
+    fail(label, 'service not ready — is docker compose up?');
   }
 }
 
 console.log('\nKPFAS Service Connectivity Check\n');
 
 console.log('── Docker containers ──');
-checkDocker('PostgreSQL', 'kpfas-postgres-1');
-checkDocker('Redis', 'kpfas-redis-1');
-checkDocker('Parser', 'kpfas-parser-1');
+checkDocker(
+  'PostgreSQL',
+  [
+    'compose',
+    'exec',
+    '-T',
+    'postgres',
+    'pg_isready',
+    '-U',
+    process.env.POSTGRES_USER ?? 'kpfas',
+    '-d',
+    process.env.POSTGRES_DB ?? 'kpfas_dev',
+  ],
+  'accepting connections',
+);
+checkDocker(
+  'Redis',
+  ['compose', 'exec', '-T', 'redis', 'redis-cli', 'ping'],
+  'PONG',
+);
 
 console.log('\n── HTTP endpoints ──');
-await checkHttp('Parser /health', `${PARSER_URL}/health`);
 await checkHttp('API /api/health (liveness)', `${API_URL}/api/health`);
-await checkHttp('API /api/health/ready (readiness)', `${API_URL}/api/health/ready`);
 
 console.log('');
 if (allPassed) {
