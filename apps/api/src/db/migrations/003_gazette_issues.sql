@@ -1,6 +1,4 @@
-BEGIN;
-
--- KPFAS Migration 005: gazette_issues table / Date: 2026-07-22
+-- KPFAS Migration 003: gazette_issues table
 --
 -- Stores one row per Kenya Gazette issue fetched by the gazette scraper.
 -- There is no existing raw-document table for gazette issues in migration 001.
@@ -33,6 +31,3 @@ CREATE INDEX idx_gazette_issues_type_supplement ON gazette_issues (issue_type, i
 -- Support finding unprocessed issues efficiently
 CREATE INDEX idx_gazette_issues_parsed_at ON gazette_issues (parsed_at) WHERE parsed_at IS NULL;
 
-INSERT INTO schema_migrations (version) VALUES ('005_gazette_issues');
-
-COMMIT;

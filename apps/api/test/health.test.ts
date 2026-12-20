@@ -6,7 +6,7 @@
  * INTEGRATION_TESTS=1 is set (i.e., docker compose is up).
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { buildApp } from '../app.js';
+import { buildApp } from '../src/app.js';
 import type { FastifyInstance } from 'fastify';
 
 describe('GET /api/health (liveness)', () => {

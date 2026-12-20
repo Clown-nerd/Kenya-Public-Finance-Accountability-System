@@ -1,6 +1,6 @@
 BEGIN;
 
--- KPFAS Migration 001: Initial Schema / Date: 2026-07-21
+-- KPFAS Migration 001: Initial Schema
 
 -- ministries
 CREATE TABLE ministries (
@@ -179,10 +179,3 @@ CREATE RULE audit_log_no_delete AS
     SELECT (1 / 0)
   );
 
-CREATE TABLE IF NOT EXISTS schema_migrations (
-  version TEXT PRIMARY KEY,
-  applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-INSERT INTO schema_migrations (version) VALUES ('001_initial_schema');
-
-COMMIT;

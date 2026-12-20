@@ -1,6 +1,4 @@
-BEGIN;
-
--- KPFAS Migration 004: cob_reports table / Date: 2026-07-22
+-- KPFAS Migration 002: cob_reports table
 
 CREATE TABLE cob_reports (
     id SERIAL PRIMARY KEY,
@@ -17,6 +15,3 @@ CREATE TABLE cob_reports (
 
 CREATE INDEX idx_cob_reports_gov_level_year ON cob_reports(government_level, financial_year_id);
 
-INSERT INTO schema_migrations (version) VALUES ('004_cob_reports_table');
-
-COMMIT;

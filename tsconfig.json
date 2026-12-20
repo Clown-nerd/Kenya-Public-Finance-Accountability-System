@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": [
+    "apps/api/src/app.ts",
+    "apps/api/src/server.ts",
+    "apps/api/src/lib/**/*.ts",
+    "apps/api/src/routes/**/*.ts",
+    "apps/api/test/**/*.ts",
+    "apps/scrapers/**/*.ts",
+    "scripts/migrate.ts",
+    "scripts/scrape.ts",
+    "vitest.config.ts"
+  ],
+  "exclude": ["node_modules"]
+}
