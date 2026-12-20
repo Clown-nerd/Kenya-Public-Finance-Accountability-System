@@ -2,12 +2,17 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
+import swagger from '@fastify/swagger';
+import swaggerUi from '@fastify/swagger-ui';
+import postgres from 'postgres';
 import { env } from './lib/env.js';
 import { healthRoutes } from './routes/health.js';
+import { dataRoutes } from './routes/data.js';
 
-export async function buildApp() {
+export async function buildApp(database?: postgres.Sql) {
   const isTest = env.NODE_ENV === 'test';
   const isProd = env.NODE_ENV === 'production';
+  const sql = database ?? postgres(env.DATABASE_URL);
 
   const app = Fastify({
     logger: isTest
@@ -42,8 +47,28 @@ export async function buildApp() {
     }),
   });
 
+  await app.register(swagger, {
+    openapi: {
+      info: {
+        title: 'KPFAS Read-only API',
+        description:
+          'Paginated public-finance source records and anomaly evidence for human review.',
+        version: '1.0.0',
+      },
+      tags: [{ name: 'Public data', description: 'Read-only data endpoints' }],
+    },
+  });
+  await app.register(swaggerUi, { routePrefix: '/documentation' });
+
   // Routes
   await app.register(healthRoutes, { prefix: '/api' });
+  await app.register(dataRoutes(sql), { prefix: '/api' });
+
+  if (!database) {
+    app.addHook('onClose', async () => {
+      await sql.end();
+    });
+  }
 
   // Global error handler — never leak stack traces to clients
   app.setErrorHandler((error, _request, reply) => {

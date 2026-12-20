@@ -1,6 +1,6 @@
 # Kenya Public Finance Accountability System (KPFAS)
 
-KPFAS is an early-stage platform for collecting public-finance source documents and supporting human review. It does not currently produce anomaly findings or determine wrongdoing.
+KPFAS is an early-stage platform for collecting public-finance source documents and surfacing explainable indicators for human review. An indicator is not a finding of wrongdoing. The public API and a minimal dashboard provide read-only access to the persisted source data.
 
 ## Quick start (5 commands)
 
@@ -10,11 +10,11 @@ Run these commands from the repository root after cloning the repository:
 cp .env.example .env
 docker compose up -d
 npm ci
-npm run migrate
-npm run dev
+npm run migrate && npm run seed:demo
+npm run dev:all
 ```
 
-The API listens on `http://localhost:3001`; its liveness endpoint is `/api/health`. PostgreSQL and Redis are provided by Docker Compose. The API's current readiness route is a placeholder and does not yet verify live connections.
+The dashboard is at `http://localhost:5173`, the API at `http://localhost:3001`, and the OpenAPI UI at `http://localhost:3001/documentation`. PostgreSQL and Redis are provided by Docker Compose. `npm run seed:demo` inserts clearly labeled synthetic examples and turns on a persistent dashboard banner; these records are not real source data or findings. Omit that command when using a database containing only collected source records. The API's readiness route remains a placeholder and does not yet verify live connections.
 
 For browser-based scrapers, install the Playwright Chromium browser once with `npx playwright install chromium`. OAG, COB, and Gazette scrapers require PostgreSQL migrations to have run. The PPRA scraper currently extracts and reports rows without persisting them.
 
@@ -27,12 +27,13 @@ flowchart LR
   PPRA[Public Procurement Regulatory Authority] --> Scrapers
   Gazette[Kenya Gazette] --> Scrapers
   Scrapers[apps/scrapers] --> PostgreSQL
-  API[Fastify API<br/>apps/api] --> PostgreSQL
+  Web[React dashboard<br/>apps/web] --> API[Fastify read-only API<br/>apps/api]
+  API --> PostgreSQL
   API --> Redis
-  Review[Human review<br/>not implemented] -. future .-> API
+  Review[Human review] -. manual review only .-> Web
 ```
 
-The API factory, server entry point, routes, and environment validation live under `apps/api`. Existing scraper implementations live under `apps/scrapers/src/scrapers`. SQL migrations live under `apps/api/src/db/migrations`; CLI utilities live under `scripts`.
+The API factory, server entry point, routes, and environment validation live under `apps/api`. The React/Vite dashboard lives under `apps/web`. Existing scraper implementations live under `apps/scrapers/src/scrapers`. SQL migrations live under `apps/api/src/db/migrations`; CLI utilities live under `scripts`.
 
 ## Data sources
 
@@ -62,12 +63,13 @@ Migrations create the following tables:
 | `procurement_records` | PPRA contract and supplier metadata                                       |
 | `cob_reports`         | COB report metadata, financial year, quarter, and government level        |
 | `gazette_issues`      | Gazette issue metadata, dates, types, and local PDF paths                 |
-| `anomalies`           | Anomaly records; no detection rules currently populate this table         |
+| `anomalies`           | Explainable rule indicators and structured evidence for review            |
 | `escalations`         | Escalation records; no escalation workflow currently populates this table |
 | `audit_log`           | Ingestion audit entries                                                   |
 | `schema_migrations`   | Migration filenames, SHA-256 checksums, and applied timestamps            |
+| `system_metadata`     | Small persistent flags, including whether synthetic demo data is enabled  |
 
-The current schema is defined in `001_initial_schema.sql`, `002_cob_reports_table.sql`, and `003_gazette_issues.sql` under `apps/api/src/db/migrations`.
+The current schema is defined by the ordered SQL migrations under `apps/api/src/db/migrations`.
 
 All monetary amounts are whole Kenyan shillings (KES) stored as PostgreSQL `BIGINT`; values are not represented in thousands or millions.
 
@@ -109,6 +111,26 @@ All monetary amounts and configured amounts below are whole KES. The non-statuto
 
 These are review indicators, not conclusions about misconduct. Each rule's source rows and known limitations must be checked by a human.
 
+## API and dashboard
+
+The read-only API validates query parameters and returns paginated JSON by default. Every list endpoint also supports CSV with `?format=csv`; `page` and `perPage` (maximum 100) apply to either format.
+
+| Endpoint                  | Optional filters                              |
+| ------------------------- | --------------------------------------------- |
+| `/api/ministries`         | —                                             |
+| `/api/financial-years`    | —                                             |
+| `/api/budget-allocations` | `ministryId`, `yearId`                        |
+| `/api/disbursements`      | `ministryId`, `yearId`                        |
+| `/api/audit-reports`      | `ministryId`, `yearId`                        |
+| `/api/audit-findings`     | `ministryId`, `yearId`                        |
+| `/api/procurement`        | `ministryId`, `yearId`                        |
+| `/api/anomalies`          | `ministryId`, `yearId`, `severity`, `status`  |
+| `/api/anomalies/:id`      | Returns the indicator and structured evidence |
+
+`/api/meta` reports whether synthetic demo data is enabled. The dashboard reads this flag and displays a prominent demo-data notice whenever it is enabled. The overview compares recorded allocations, disbursements, and audit reports for a selected financial year; it currently reads at most the first 100 rows per record group. The anomaly view supports filters, pagination, and evidence/source links. Start only the API with `npm run dev`, the dashboard with `npm run dev:web`, or both with `npm run dev:all`.
+
+To load the synthetic example records at any time, run `npm run seed:demo` after migrating. All demo entities and source titles are marked `DEMO ONLY`, and their URLs use the reserved `example.invalid` domain. The seed can be rerun safely; detection is run afterward to populate synthetic indicators. The database retains the demo-mode flag so the dashboard continues showing its notice.
+
 ## Development checks
 
 ```sh
@@ -116,18 +138,20 @@ npm run lint
 npm run typecheck
 npm test
 npm run format:check
+npm run build:web
 ```
 
 The automated CI workflow runs dependency installation, lint, typecheck, and tests. The health endpoint test does not require external services; the CI job also provides PostgreSQL for database-backed test additions.
 
 ## Current status
 
-- The API currently exposes only liveness and placeholder readiness routes.
+- The Fastify API exposes validated, paginated, read-only data endpoints, CSV exports, anomaly evidence, and OpenAPI documentation.
+- A responsive Vite/React dashboard provides a selected-year ministry snapshot and filtered anomaly/evidence view.
 - The database schema and checksum-verified migration runner are present.
 - Audit-log entries are append-only and linked by a verifiable SHA-256 chain; `npm run verify:audit-log` checks the stored links and entry hashes.
 - OAG, COB, PPRA, and Gazette scraper code is organized under `apps/scrapers`; the CLI commands invoke the existing implementations.
 - OAG, COB, and Gazette record writes and audit entries commit together; a failed write removes the newly downloaded PDF. PPRA extraction is not persisted.
 - PostgreSQL integration tests exercise OAG transaction rollback and audit-log immutability/hash-chain verification in CI.
 - Six explainable anomaly rules and their BullMQ/CLI runners are implemented; procurement threshold matching remains inactive until a threshold is configured.
-- There are no production data seeds. The previous development seed contained fabricated entities and anomaly assertions and has been removed to avoid presenting invented data as real findings.
-- A public dashboard, authenticated review/escalation workflows, and a data correction process are not implemented.
+- The optional demo seed contains synthetic-only records, uses a reserved non-resolving source domain, and activates a visible dashboard warning. It is not production source data.
+- The dashboard is read-only. Authenticated review/escalation workflows and a data correction process are not implemented.
