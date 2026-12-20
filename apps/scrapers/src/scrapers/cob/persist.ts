@@ -26,7 +26,7 @@ export async function findExistingSourceUrls(
 }
 
 export async function insertCobReport(
-  sql: postgres.Sql,
+  sql: postgres.TransactionSql,
   report: CobReportInsert,
 ): Promise<{ id: number }> {
   // 1. Resolve or insert financial_year_id from financial_years table
@@ -77,7 +77,7 @@ export async function insertCobReport(
 
 /** Append-only audit trail entry, per project convention: every ingested record is hashed and logged. */
 export async function writeAuditLogEntry(
-  sql: postgres.Sql,
+  sql: postgres.TransactionSql,
   recordId: number,
   contentHash: string,
 ): Promise<void> {
@@ -85,4 +85,15 @@ export async function writeAuditLogEntry(
     insert into audit_log (record_id, table_name, content_hash, created_at)
     values (${recordId}, 'cob_reports', ${contentHash}, now())
   `;
+}
+
+export async function persistCobReportWithLog(
+  sql: postgres.Sql,
+  report: CobReportInsert,
+): Promise<{ id: number }> {
+  return sql.begin(async (transaction) => {
+    const inserted = await insertCobReport(transaction, report);
+    await writeAuditLogEntry(transaction, inserted.id, report.contentHash);
+    return inserted;
+  });
 }

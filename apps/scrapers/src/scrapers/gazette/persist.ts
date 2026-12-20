@@ -36,7 +36,7 @@ export async function findExistingSourceUrls(
  * constraint in the migration).
  */
 export async function insertGazetteIssue(
-  sql: postgres.Sql,
+  sql: postgres.TransactionSql,
   issue: GazetteIssueInsert,
 ): Promise<{ id: number }> {
   const rows = await sql<{ id: number }[]>`
@@ -74,7 +74,7 @@ export async function insertGazetteIssue(
 
 /** Append-only audit trail entry, per project convention. */
 export async function writeAuditLogEntry(
-  sql: postgres.Sql,
+  sql: postgres.TransactionSql,
   recordId: number,
   contentHash: string,
 ): Promise<void> {
@@ -82,4 +82,15 @@ export async function writeAuditLogEntry(
     insert into audit_log (record_id, table_name, content_hash, created_at)
     values (${recordId}, 'gazette_issues', ${contentHash}, now())
   `;
+}
+
+export async function persistGazetteIssueWithLog(
+  sql: postgres.Sql,
+  issue: GazetteIssueInsert,
+): Promise<{ id: number }> {
+  return sql.begin(async (transaction) => {
+    const inserted = await insertGazetteIssue(transaction, issue);
+    await writeAuditLogEntry(transaction, inserted.id, issue.contentHash);
+    return inserted;
+  });
 }

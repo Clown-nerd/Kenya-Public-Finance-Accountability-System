@@ -1,12 +1,10 @@
 import { chromium } from 'playwright';
 import postgres from 'postgres';
+import { rm } from 'node:fs/promises';
+import { scraperPolicy } from '../../shared/politeness.js';
 import { OAG_CATEGORIES, type OagCategoryConfig } from './config.js';
 import { downloadPdf } from './download.js';
-import {
-  findExistingSourceUrls,
-  insertAuditReport,
-  writeAuditLogEntry,
-} from './persist.js';
+import { findExistingSourceUrls, persistAuditReportWithLog } from './persist.js';
 import { scrapeCategory } from './scrape.js';
 import type { ScrapeRunSummary } from './types.js';
 
@@ -49,7 +47,12 @@ export async function runOagScraper(
 
   const browser = await chromium.launch({ headless: true });
   try {
-    const page = await browser.newPage();
+    const policy = scraperPolicy({
+      delayMs: 1500,
+      maxRetries: 2,
+      timeoutMs: 30_000,
+    });
+    const page = await browser.newPage({ userAgent: policy.userAgent });
 
     for (const category of categories) {
       const categoryResult = await scrapeCategory(page, category);
@@ -75,9 +78,11 @@ export async function runOagScraper(
           continue;
         }
 
+        let downloadedFilePath: string | undefined;
         try {
           const downloaded = await downloadPdf(row, options.storageRoot);
-          const inserted = await insertAuditReport(options.sql, {
+          downloadedFilePath = downloaded.filePath;
+          await persistAuditReportWithLog(options.sql, {
             financialYearLabel: row.financialYearLabel,
             sourceUrl: row.pdfUrl,
             rawPdfPath: downloaded.filePath,
@@ -86,14 +91,19 @@ export async function runOagScraper(
             title: row.title,
             contentHash: downloaded.contentHash,
           });
-          await writeAuditLogEntry(
-            options.sql,
-            inserted.id,
-            downloaded.contentHash,
-          );
           summary.reportsDownloaded += 1;
         } catch (err) {
           summary.reportsFailed += 1;
+          if (downloadedFilePath) {
+            try {
+              await rm(downloadedFilePath);
+            } catch (cleanupError) {
+              summary.errors.push({
+                context: `cleanup ${downloadedFilePath}`,
+                message: String(cleanupError),
+              });
+            }
+          }
           summary.errors.push({
             context: `download/persist ${row.pdfUrl}`,
             message: String(err),

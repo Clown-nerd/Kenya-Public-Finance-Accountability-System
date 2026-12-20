@@ -1,5 +1,6 @@
 -- KPFAS Migration 002: cob_reports table
 
+-- Monetary values throughout this schema are whole Kenyan shillings (KES), stored as BIGINT.
 CREATE TABLE cob_reports (
     id SERIAL PRIMARY KEY,
     title TEXT NOT NULL,

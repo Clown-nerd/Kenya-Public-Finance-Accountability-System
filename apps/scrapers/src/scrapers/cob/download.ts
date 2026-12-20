@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fetchWithPoliteness, scraperPolicy } from '../../shared/politeness.js';
 import { COB_SCRAPER_CONFIG } from './config.js';
 import type { ScrapedCobReportRow } from './types.js';
 
@@ -46,12 +47,14 @@ export async function downloadPdf(
   row: ScrapedCobReportRow,
   storageRoot: string,
 ): Promise<DownloadedFile> {
-  const response = await fetch(row.pdfUrl);
-  if (!response.ok) {
-    throw new Error(
-      `GET ${row.pdfUrl} failed: ${response.status} ${response.statusText}`,
-    );
-  }
+  const response = await fetchWithPoliteness(
+    row.pdfUrl,
+    scraperPolicy({
+      delayMs: COB_SCRAPER_CONFIG.navigationDelayMs,
+      maxRetries: COB_SCRAPER_CONFIG.maxRetriesPerPage,
+      timeoutMs: COB_SCRAPER_CONFIG.navigationTimeoutMs,
+    }),
+  );
 
   const buffer = Buffer.from(await response.arrayBuffer());
 
@@ -70,7 +73,7 @@ export async function downloadPdf(
   const filePath = buildStoragePath(storageRoot, row);
 
   await mkdir(path.dirname(filePath), { recursive: true });
-  await writeFile(filePath, buffer);
+  await writeFile(filePath, buffer, { flag: 'wx' });
 
   return { filePath, contentHash, byteLength: buffer.length };
 }

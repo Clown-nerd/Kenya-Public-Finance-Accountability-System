@@ -7,6 +7,10 @@
 
 import type { Page } from 'playwright';
 import {
+  gotoWithPoliteness,
+  scraperPolicy,
+} from '../../shared/politeness.js';
+import {
   COB_BASE_URL,
   COB_SCRAPER_CONFIG,
   type CobCategoryConfig,
@@ -28,27 +32,14 @@ export function delay(ms: number): Promise<void> {
 }
 
 export async function gotoWithRetry(page: Page, url: string): Promise<void> {
-  let lastError: unknown;
-  for (
-    let attempt = 0;
-    attempt <= COB_SCRAPER_CONFIG.maxRetriesPerPage;
-    attempt++
-  ) {
-    try {
-      await page.goto(url, {
-        waitUntil: 'networkidle',
-        timeout: COB_SCRAPER_CONFIG.navigationTimeoutMs,
-      });
-      return;
-    } catch (err) {
-      lastError = err;
-      if (attempt < COB_SCRAPER_CONFIG.maxRetriesPerPage) {
-        await delay(COB_SCRAPER_CONFIG.navigationDelayMs);
-      }
-    }
-  }
-  throw new Error(
-    `Failed to load ${url} after ${COB_SCRAPER_CONFIG.maxRetriesPerPage + 1} attempts: ${String(lastError)}`,
+  await gotoWithPoliteness(
+    page,
+    url,
+    scraperPolicy({
+      delayMs: COB_SCRAPER_CONFIG.navigationDelayMs,
+      maxRetries: COB_SCRAPER_CONFIG.maxRetriesPerPage,
+      timeoutMs: COB_SCRAPER_CONFIG.navigationTimeoutMs,
+    }),
   );
 }
 
@@ -202,7 +193,13 @@ export async function scrapeCategory(
 
     currentUrl = nextPageUrl;
     if (currentUrl) {
-      await delay(COB_SCRAPER_CONFIG.navigationDelayMs);
+      await delay(
+        scraperPolicy({
+          delayMs: COB_SCRAPER_CONFIG.navigationDelayMs,
+          maxRetries: COB_SCRAPER_CONFIG.maxRetriesPerPage,
+          timeoutMs: COB_SCRAPER_CONFIG.navigationTimeoutMs,
+        }).delayMs,
+      );
     }
   }
 

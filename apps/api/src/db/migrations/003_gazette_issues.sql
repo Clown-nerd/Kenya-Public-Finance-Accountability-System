@@ -4,7 +4,7 @@
 -- There is no existing raw-document table for gazette issues in migration 001.
 -- This migration adds the minimal schema needed for Layer 2 ingestion:
 -- dedup (by source_url), content hashing (for audit_log), and enough metadata
--- for Layer 3 AI parsing to identify appropriation-related notices.
+-- for later parsing to identify appropriation-related notices.
 
 CREATE TABLE gazette_issues (
     id              SERIAL          PRIMARY KEY,

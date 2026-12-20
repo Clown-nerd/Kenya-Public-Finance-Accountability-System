@@ -21,6 +21,7 @@ CREATE TABLE financial_years (
 );
 
 -- budget_allocations
+-- Monetary values are whole Kenyan shillings (KES), stored as BIGINT.
 CREATE TABLE budget_allocations (
     id                  SERIAL PRIMARY KEY,
     ministry_id         INTEGER NOT NULL REFERENCES ministries(id)      ON DELETE RESTRICT,

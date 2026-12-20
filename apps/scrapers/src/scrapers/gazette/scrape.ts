@@ -18,6 +18,10 @@
  */
 
 import type { Page } from 'playwright';
+import {
+  gotoWithPoliteness,
+  scraperPolicy,
+} from '../../shared/politeness.js';
 import { GAZETTE_BASE_URL, GAZETTE_SCRAPER_CONFIG } from './config.js';
 import { ScrapedGazetteRowSchema, type ScrapedGazetteRow } from './types.js';
 
@@ -38,27 +42,14 @@ export function delay(ms: number): Promise<void> {
  * that should abort the whole year or just be recorded as an error.
  */
 export async function gotoWithRetry(page: Page, url: string): Promise<void> {
-  let lastError: unknown;
-  for (
-    let attempt = 0;
-    attempt <= GAZETTE_SCRAPER_CONFIG.maxRetriesPerPage;
-    attempt++
-  ) {
-    try {
-      await page.goto(url, {
-        waitUntil: 'networkidle',
-        timeout: GAZETTE_SCRAPER_CONFIG.navigationTimeoutMs,
-      });
-      return;
-    } catch (err) {
-      lastError = err;
-      if (attempt < GAZETTE_SCRAPER_CONFIG.maxRetriesPerPage) {
-        await delay(GAZETTE_SCRAPER_CONFIG.navigationDelayMs);
-      }
-    }
-  }
-  throw new Error(
-    `Failed to load ${url} after ${GAZETTE_SCRAPER_CONFIG.maxRetriesPerPage + 1} attempts: ${String(lastError)}`,
+  await gotoWithPoliteness(
+    page,
+    url,
+    scraperPolicy({
+      delayMs: GAZETTE_SCRAPER_CONFIG.navigationDelayMs,
+      maxRetries: GAZETTE_SCRAPER_CONFIG.maxRetriesPerPage,
+      timeoutMs: GAZETTE_SCRAPER_CONFIG.navigationTimeoutMs,
+    }),
   );
 }
 

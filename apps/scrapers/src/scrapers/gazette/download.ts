@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fetchWithPoliteness, scraperPolicy } from '../../shared/politeness.js';
 import { GAZETTE_SCRAPER_CONFIG } from './config.js';
 import type { ScrapedGazetteRow } from './types.js';
 
@@ -45,12 +46,14 @@ export async function downloadPdf(
   row: ScrapedGazetteRow,
   storageRoot: string,
 ): Promise<DownloadedFile> {
-  const response = await fetch(row.pdfUrl);
-  if (!response.ok) {
-    throw new Error(
-      `GET ${row.pdfUrl} failed: ${response.status} ${response.statusText}`,
-    );
-  }
+  const response = await fetchWithPoliteness(
+    row.pdfUrl,
+    scraperPolicy({
+      delayMs: GAZETTE_SCRAPER_CONFIG.navigationDelayMs,
+      maxRetries: GAZETTE_SCRAPER_CONFIG.maxRetriesPerPage,
+      timeoutMs: GAZETTE_SCRAPER_CONFIG.navigationTimeoutMs,
+    }),
+  );
 
   const buffer = Buffer.from(await response.arrayBuffer());
 
@@ -69,7 +72,7 @@ export async function downloadPdf(
   const filePath = buildStoragePath(storageRoot, row);
 
   await mkdir(path.dirname(filePath), { recursive: true });
-  await writeFile(filePath, buffer);
+  await writeFile(filePath, buffer, { flag: 'wx' });
 
   return { filePath, contentHash, byteLength: buffer.length };
 }

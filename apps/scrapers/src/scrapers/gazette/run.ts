@@ -1,11 +1,12 @@
 import { chromium } from 'playwright';
 import postgres from 'postgres';
+import { rm } from 'node:fs/promises';
+import { scraperPolicy } from '../../shared/politeness.js';
 import { deriveBackfillYears } from './config.js';
 import { downloadPdf } from './download.js';
 import {
   findExistingSourceUrls,
-  insertGazetteIssue,
-  writeAuditLogEntry,
+  persistGazetteIssueWithLog,
 } from './persist.js';
 import { delay, scrapeYear } from './scrape.js';
 import type { ScrapeRunSummary } from './types.js';
@@ -53,7 +54,12 @@ export async function runGazetteScraper(
 
   const browser = await chromium.launch({ headless: true });
   try {
-    const page = await browser.newPage();
+    const policy = scraperPolicy({
+      delayMs: 1500,
+      maxRetries: 2,
+      timeoutMs: 30_000,
+    });
+    const page = await browser.newPage({ userAgent: policy.userAgent });
 
     for (const year of years) {
       const yearResult = await scrapeYear(page, year);
@@ -67,7 +73,7 @@ export async function runGazetteScraper(
       }
 
       if (yearResult.rows.length === 0) {
-        await delay(1500);
+        await delay(policy.delayMs);
         continue;
       }
 
@@ -83,9 +89,11 @@ export async function runGazetteScraper(
           continue;
         }
 
+        let downloadedFilePath: string | undefined;
         try {
           const downloaded = await downloadPdf(row, options.storageRoot);
-          const inserted = await insertGazetteIssue(options.sql, {
+          downloadedFilePath = downloaded.filePath;
+          await persistGazetteIssueWithLog(options.sql, {
             title: row.title,
             issueNumber: row.issueNumber,
             gazetteDate: row.gazetteDate,
@@ -95,14 +103,19 @@ export async function runGazetteScraper(
             rawPdfPath: downloaded.filePath,
             contentHash: downloaded.contentHash,
           });
-          await writeAuditLogEntry(
-            options.sql,
-            inserted.id,
-            downloaded.contentHash,
-          );
           summary.issuesDownloaded += 1;
         } catch (err) {
           summary.issuesFailed += 1;
+          if (downloadedFilePath) {
+            try {
+              await rm(downloadedFilePath);
+            } catch (cleanupError) {
+              summary.errors.push({
+                context: `cleanup ${downloadedFilePath}`,
+                message: String(cleanupError),
+              });
+            }
+          }
           summary.errors.push({
             context: `download/persist ${row.sourcePageUrl}`,
             message: String(err),
@@ -111,7 +124,7 @@ export async function runGazetteScraper(
       }
 
       // Polite delay between year pages
-      await delay(1500);
+      await delay(policy.delayMs);
     }
   } finally {
     await browser.close();

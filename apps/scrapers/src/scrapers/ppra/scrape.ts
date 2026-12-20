@@ -7,6 +7,7 @@
 
 import { PPRA_BASE_URL, PPRA_SCRAPER_CONFIG } from './config.js';
 import { z } from 'zod';
+import { fetchWithPoliteness, scraperPolicy } from '../../shared/politeness.js';
 import {
   ScrapedProcurementRowSchema,
   type ScrapedProcurementRow,
@@ -43,27 +44,20 @@ export async function fetchWithRetry(
   url: string,
   init?: RequestInit,
 ): Promise<Response> {
-  let lastError: unknown;
-  for (
-    let attempt = 0;
-    attempt <= PPRA_SCRAPER_CONFIG.maxRetriesPerPage;
-    attempt++
-  ) {
-    try {
-      const response = await fetch(url, init);
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status} ${response.statusText}`);
-      }
-      return response;
-    } catch (err) {
-      lastError = err;
-      if (attempt < PPRA_SCRAPER_CONFIG.maxRetriesPerPage) {
-        await delay(PPRA_SCRAPER_CONFIG.navigationDelayMs);
-      }
-    }
-  }
-  throw new Error(
-    `Failed to fetch ${url} after ${PPRA_SCRAPER_CONFIG.maxRetriesPerPage + 1} attempts: ${String(lastError)}`,
+  return fetchWithPoliteness(
+    url,
+    scraperPolicy({
+      delayMs: PPRA_SCRAPER_CONFIG.navigationDelayMs,
+      maxRetries: PPRA_SCRAPER_CONFIG.maxRetriesPerPage,
+      timeoutMs: PPRA_SCRAPER_CONFIG.navigationTimeoutMs,
+    }),
+    {
+      ...init,
+      headers: {
+        ...Object.fromEntries(new Headers(init?.headers).entries()),
+        'User-Agent': PPRA_SCRAPER_CONFIG.userAgent,
+      },
+    },
   );
 }
 

@@ -1,5 +1,9 @@
 import type { Page } from 'playwright';
 import {
+  gotoWithPoliteness,
+  scraperPolicy,
+} from '../../shared/politeness.js';
+import {
   OAG_BASE_URL,
   OAG_SCRAPER_CONFIG,
   type OagCategoryConfig,
@@ -31,27 +35,14 @@ function delay(ms: number): Promise<void> {
  * that should abort the whole category or just be recorded as an error.
  */
 export async function gotoWithRetry(page: Page, url: string): Promise<void> {
-  let lastError: unknown;
-  for (
-    let attempt = 0;
-    attempt <= OAG_SCRAPER_CONFIG.maxRetriesPerPage;
-    attempt++
-  ) {
-    try {
-      await page.goto(url, {
-        waitUntil: 'networkidle',
-        timeout: OAG_SCRAPER_CONFIG.navigationTimeoutMs,
-      });
-      return;
-    } catch (err) {
-      lastError = err;
-      if (attempt < OAG_SCRAPER_CONFIG.maxRetriesPerPage) {
-        await delay(OAG_SCRAPER_CONFIG.navigationDelayMs);
-      }
-    }
-  }
-  throw new Error(
-    `Failed to load ${url} after ${OAG_SCRAPER_CONFIG.maxRetriesPerPage + 1} attempts: ${String(lastError)}`,
+  await gotoWithPoliteness(
+    page,
+    url,
+    scraperPolicy({
+      delayMs: OAG_SCRAPER_CONFIG.navigationDelayMs,
+      maxRetries: OAG_SCRAPER_CONFIG.maxRetriesPerPage,
+      timeoutMs: OAG_SCRAPER_CONFIG.navigationTimeoutMs,
+    }),
   );
 }
 
@@ -198,7 +189,13 @@ export async function scrapeCategory(
   }
 
   for (const fyPage of fyPages) {
-    await delay(OAG_SCRAPER_CONFIG.navigationDelayMs);
+    await delay(
+      scraperPolicy({
+        delayMs: OAG_SCRAPER_CONFIG.navigationDelayMs,
+        maxRetries: OAG_SCRAPER_CONFIG.maxRetriesPerPage,
+        timeoutMs: OAG_SCRAPER_CONFIG.navigationTimeoutMs,
+      }).delayMs,
+    );
 
     let rawRows: RawReportRow[];
     try {
