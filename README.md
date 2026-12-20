@@ -46,7 +46,7 @@ The scraper modules target public source sites:
 | Public Procurement Regulatory Authority (PPRA) | [tenders.go.ke](https://tenders.go.ke/)       | Extraction code exists; no persistence implementation         |
 | Kenya Gazette                                  | [new.kenyalaw.org](https://new.kenyalaw.org/) | Issue discovery/download and database persistence code exists |
 
-Availability, terms, and licensing for each source should be checked before running collection jobs. Scraping is not scheduled automatically.
+Availability, terms, and licensing for each source should be checked before running collection jobs; no source licence is asserted by this project. See [docs/data-source-terms.md](./docs/data-source-terms.md). Scraping is not scheduled automatically.
 
 ## Database schema overview
 
@@ -113,23 +113,32 @@ These are review indicators, not conclusions about misconduct. Each rule's sourc
 
 ## API and dashboard
 
-The read-only API validates query parameters and returns paginated JSON by default. Every list endpoint also supports CSV with `?format=csv`; `page` and `perPage` (maximum 100) apply to either format.
+Public data endpoints validate query parameters and return paginated JSON by default. Every list endpoint also supports CSV with `?format=csv`; `page` and `perPage` (maximum 100) apply to either format.
 
-| Endpoint                  | Optional filters                              |
-| ------------------------- | --------------------------------------------- |
-| `/api/ministries`         | —                                             |
-| `/api/financial-years`    | —                                             |
-| `/api/budget-allocations` | `ministryId`, `yearId`                        |
-| `/api/disbursements`      | `ministryId`, `yearId`                        |
-| `/api/audit-reports`      | `ministryId`, `yearId`                        |
-| `/api/audit-findings`     | `ministryId`, `yearId`                        |
-| `/api/procurement`        | `ministryId`, `yearId`                        |
-| `/api/anomalies`          | `ministryId`, `yearId`, `severity`, `status`  |
-| `/api/anomalies/:id`      | Returns the indicator and structured evidence |
+| Endpoint                          | Optional filters                              |
+| --------------------------------- | --------------------------------------------- |
+| `/api/ministries`                 | —                                             |
+| `/api/financial-years`            | —                                             |
+| `/api/budget-allocations`         | `ministryId`, `yearId`                        |
+| `/api/disbursements`              | `ministryId`, `yearId`                        |
+| `/api/audit-reports`              | `ministryId`, `yearId`                        |
+| `/api/audit-findings`             | `ministryId`, `yearId`                        |
+| `/api/procurement`                | `ministryId`, `yearId`                        |
+| `/api/anomalies`                  | `ministryId`, `yearId`, `severity`, `status`  |
+| `/api/anomalies/:id`              | Returns the indicator and structured evidence |
+| `PATCH /api/anomalies/:id/status` | Authenticated human review action             |
 
 `/api/meta` reports whether synthetic demo data is enabled. The dashboard reads this flag and displays a prominent demo-data notice whenever it is enabled. The overview compares recorded allocations, disbursements, and audit reports for a selected financial year; it currently reads at most the first 100 rows per record group. The anomaly view supports filters, pagination, and evidence/source links. Start only the API with `npm run dev`, the dashboard with `npm run dev:web`, or both with `npm run dev:all`.
 
 To load the synthetic example records at any time, run `npm run seed:demo` after migrating. All demo entities and source titles are marked `DEMO ONLY`, and their URLs use the reserved `example.invalid` domain. The seed can be rerun safely; detection is run afterward to populate synthetic indicators. The database retains the demo-mode flag so the dashboard continues showing its notice.
+
+## Responsible review and escalation
+
+The public dashboard is read-only. Reviewer actions use `PATCH /api/anomalies/:id/status` with a signed Bearer JWT and JSON body such as `{"status":"reviewed","reason":"Checked the linked source records."}`. Tokens must contain a non-empty `sub` and a `role` claim. `reviewer` can move `open` to `reviewed`; `senior_reviewer` and `admin` can also move `reviewed` to `escalated`. No other status transition is allowed. Production must use a unique `JWT_SECRET` of at least 32 characters and a trusted token issuer; the built-in development default and `.env.example` placeholders are rejected in production.
+
+Each successful transition updates the anomaly and adds an `audit_log` entry containing actor, timestamp, action, reason, and hash-chain fields in the same transaction. The database rejects direct status changes and invalid transitions. Legacy statuses without authenticated reviewer provenance are migrated to `open` and recorded in the audit log.
+
+Escalation is an internal human decision only. KPFAS does not automatically notify EACC, DCI, DPP, Parliament, or any other body. Reviewers must independently verify sources, context, and any right of reply before deciding on external communication. See [DISCLAIMER.md](./DISCLAIMER.md), [docs/architecture.md](./docs/architecture.md), and the [right-of-reply and correction process](./docs/data-corrections.md).
 
 ## Development checks
 
@@ -146,12 +155,13 @@ The automated CI workflow runs dependency installation, lint, typecheck, and tes
 ## Current status
 
 - The Fastify API exposes validated, paginated, read-only data endpoints, CSV exports, anomaly evidence, and OpenAPI documentation.
+- Reviewer JWT actions enforce `open -> reviewed -> escalated` transitions, role checks, and audit-log recording; there is no automatic external notification.
 - A responsive Vite/React dashboard provides a selected-year ministry snapshot and filtered anomaly/evidence view.
 - The database schema and checksum-verified migration runner are present.
 - Audit-log entries are append-only and linked by a verifiable SHA-256 chain; `npm run verify:audit-log` checks the stored links and entry hashes.
 - OAG, COB, PPRA, and Gazette scraper code is organized under `apps/scrapers`; the CLI commands invoke the existing implementations.
 - OAG, COB, and Gazette record writes and audit entries commit together; a failed write removes the newly downloaded PDF. PPRA extraction is not persisted.
-- PostgreSQL integration tests exercise OAG transaction rollback and audit-log immutability/hash-chain verification in CI.
+- PostgreSQL integration tests exercise ingestion rollback, audit-log immutability/hash-chain verification, idempotent detection, and the authenticated reviewer workflow in CI.
 - Six explainable anomaly rules and their BullMQ/CLI runners are implemented; procurement threshold matching remains inactive until a threshold is configured.
 - The optional demo seed contains synthetic-only records, uses a reserved non-resolving source domain, and activates a visible dashboard warning. It is not production source data.
-- The dashboard is read-only. Authenticated review/escalation workflows and a data correction process are not implemented.
+- The dashboard is read-only; reviewers use the authenticated API action. The right-of-reply and correction process is documented in `docs/data-corrections.md`.

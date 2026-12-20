@@ -4,10 +4,12 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
+import jwt from '@fastify/jwt';
 import postgres from 'postgres';
 import { env } from './lib/env.js';
 import { healthRoutes } from './routes/health.js';
 import { dataRoutes } from './routes/data.js';
+import { reviewRoutes } from './routes/review.js';
 
 export async function buildApp(database?: postgres.Sql) {
   const isTest = env.NODE_ENV === 'test';
@@ -47,15 +49,32 @@ export async function buildApp(database?: postgres.Sql) {
     }),
   });
 
+  await app.register(jwt, { secret: env.JWT_SECRET });
+
   await app.register(swagger, {
     openapi: {
       info: {
-        title: 'KPFAS Read-only API',
+        title: 'KPFAS public data and reviewer API',
         description:
-          'Paginated public-finance source records and anomaly evidence for human review.',
+          'Read-only public-finance data and authenticated human-review actions.',
         version: '1.0.0',
       },
-      tags: [{ name: 'Public data', description: 'Read-only data endpoints' }],
+      tags: [
+        { name: 'Public data', description: 'Read-only data endpoints' },
+        {
+          name: 'Reviewer actions',
+          description: 'Authenticated human review workflow',
+        },
+      ],
+      components: {
+        securitySchemes: {
+          bearerAuth: {
+            type: 'http',
+            scheme: 'bearer',
+            bearerFormat: 'JWT',
+          },
+        },
+      },
     },
   });
   await app.register(swaggerUi, { routePrefix: '/documentation' });
@@ -63,6 +82,7 @@ export async function buildApp(database?: postgres.Sql) {
   // Routes
   await app.register(healthRoutes, { prefix: '/api' });
   await app.register(dataRoutes(sql), { prefix: '/api' });
+  await app.register(reviewRoutes(sql), { prefix: '/api' });
 
   if (!database) {
     app.addHook('onClose', async () => {

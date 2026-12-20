@@ -10,16 +10,7 @@ const listQuerySchema = z
     ministryId: z.coerce.number().int().positive().optional(),
     yearId: z.coerce.number().int().positive().optional(),
     severity: z.enum(['low', 'medium', 'high', 'critical']).optional(),
-    status: z
-      .enum([
-        'open',
-        'reviewed',
-        'escalated',
-        'under_investigation',
-        'resolved',
-        'closed',
-      ])
-      .optional(),
+    status: z.enum(['open', 'reviewed', 'escalated']).optional(),
   })
   .strict();
 
@@ -220,7 +211,10 @@ export function dataRoutes(sql: postgres.Sql): FastifyPluginAsync {
                   type: 'string',
                   enum: ['low', 'medium', 'high', 'critical'],
                 },
-                status: { type: 'string' },
+                status: {
+                  type: 'string',
+                  enum: ['open', 'reviewed', 'escalated'],
+                },
               },
             },
           },
