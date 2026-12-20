@@ -37,7 +37,10 @@ async function loadMigrations(): Promise<MigrationFile[]> {
       );
     }
 
-    const contents = await readFile(path.join(migrationsDirectory, filename), 'utf8');
+    const contents = await readFile(
+      path.join(migrationsDirectory, filename),
+      'utf8',
+    );
     migrations.push({
       version: filename,
       filename,
@@ -63,11 +66,17 @@ async function migrate(): Promise<void> {
     `;
     await sql`alter table schema_migrations add column if not exists checksum text`;
 
-    const appliedRows = await sql<{ version: string; checksum: string | null }[]>`
+    const appliedRows = await sql<
+      { version: string; checksum: string | null }[]
+    >`
       select version, checksum from schema_migrations order by version
     `;
-    const applied = new Map(appliedRows.map((row) => [row.version, row.checksum]));
-    const knownVersions = new Set(migrations.map((migration) => migration.version));
+    const applied = new Map(
+      appliedRows.map((row) => [row.version, row.checksum]),
+    );
+    const knownVersions = new Set(
+      migrations.map((migration) => migration.version),
+    );
 
     for (const [version, checksum] of applied) {
       if (!knownVersions.has(version)) {
@@ -93,7 +102,9 @@ async function migrate(): Promise<void> {
     for (let index = 0; index <= highestAppliedIndex; index += 1) {
       const migration = migrations[index]!;
       if (!applied.has(migration.version)) {
-        throw new Error(`Applied migration history has a gap before ${migration.version}`);
+        throw new Error(
+          `Applied migration history has a gap before ${migration.version}`,
+        );
       }
     }
 

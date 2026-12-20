@@ -20,7 +20,7 @@ export interface GazetteIssueInsert {
  * permanent identifier for a gazette issue.
  */
 export async function findExistingSourceUrls(
-  sql: postgres.Sql<{}>,
+  sql: postgres.Sql,
   sourceUrls: string[],
 ): Promise<Set<string>> {
   if (sourceUrls.length === 0) return new Set();
@@ -36,7 +36,7 @@ export async function findExistingSourceUrls(
  * constraint in the migration).
  */
 export async function insertGazetteIssue(
-  sql: postgres.Sql<{}>,
+  sql: postgres.Sql,
   issue: GazetteIssueInsert,
 ): Promise<{ id: number }> {
   const rows = await sql<{ id: number }[]>`
@@ -65,14 +65,16 @@ export async function insertGazetteIssue(
   const row = rows[0];
   if (!row) {
     // ON CONFLICT DO NOTHING returned no row -- duplicate, already counted as skipped
-    throw new Error(`insert into gazette_issues returned no row (likely duplicate source_url ${issue.sourceUrl})`);
+    throw new Error(
+      `insert into gazette_issues returned no row (likely duplicate source_url ${issue.sourceUrl})`,
+    );
   }
   return { id: row.id };
 }
 
 /** Append-only audit trail entry, per project convention. */
 export async function writeAuditLogEntry(
-  sql: postgres.Sql<{}>,
+  sql: postgres.Sql,
   recordId: number,
   contentHash: string,
 ): Promise<void> {

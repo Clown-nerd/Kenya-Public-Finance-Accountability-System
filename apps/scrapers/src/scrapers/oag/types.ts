@@ -8,10 +8,15 @@ import type { OagEntityType } from './config.js';
  */
 export const ScrapedReportRowSchema = z.object({
   title: z.string().trim().min(1, 'report title must not be empty'),
-  pdfUrl: z.string().url().refine((u) => u.toLowerCase().endsWith('.pdf'), {
-    message: 'expected a direct link to a .pdf file',
-  }),
-  entityType: z.custom<OagEntityType>((v) => typeof v === 'string' && v.length > 0),
+  pdfUrl: z
+    .string()
+    .url()
+    .refine((u) => u.toLowerCase().endsWith('.pdf'), {
+      message: 'expected a direct link to a .pdf file',
+    }),
+  entityType: z.custom<OagEntityType>(
+    (v) => typeof v === 'string' && v.length > 0,
+  ),
   entityLabel: z.string().min(1),
   /** Financial year label as it appears on the site, e.g. "2024/2025". */
   financialYearLabel: z
@@ -26,7 +31,11 @@ export type ScrapedReportRow = z.infer<typeof ScrapedReportRowSchema>;
  * known to be a duplicate, in which case downloadedAt/filePath/contentHash
  * will be undefined and `status` explains why).
  */
-export const ScrapeStatusSchema = z.enum(['downloaded', 'duplicate_skipped', 'failed']);
+export const ScrapeStatusSchema = z.enum([
+  'downloaded',
+  'duplicate_skipped',
+  'failed',
+]);
 export type ScrapeStatus = z.infer<typeof ScrapeStatusSchema>;
 
 export const ProcessedReportSchema = z.object({

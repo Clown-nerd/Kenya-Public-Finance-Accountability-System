@@ -2,12 +2,16 @@ import { chromium } from 'playwright';
 import postgres from 'postgres';
 import { deriveBackfillYears } from './config.js';
 import { downloadPdf } from './download.js';
-import { findExistingSourceUrls, insertGazetteIssue, writeAuditLogEntry } from './persist.js';
+import {
+  findExistingSourceUrls,
+  insertGazetteIssue,
+  writeAuditLogEntry,
+} from './persist.js';
 import { delay, scrapeYear } from './scrape.js';
 import type { ScrapeRunSummary } from './types.js';
 
 export interface RunGazetteScraperOptions {
-  sql: postgres.Sql<{}>;
+  sql: postgres.Sql;
   /** Root directory for downloaded PDFs, e.g. "/storage" per the project convention. */
   storageRoot: string;
   /**
@@ -29,7 +33,9 @@ export interface RunGazetteScraperOptions {
  * into the returned summary so one bad page or one bad PDF doesn't abort the
  * run.
  */
-export async function runGazetteScraper(options: RunGazetteScraperOptions): Promise<ScrapeRunSummary> {
+export async function runGazetteScraper(
+  options: RunGazetteScraperOptions,
+): Promise<ScrapeRunSummary> {
   const startedAt = new Date();
   const years = options.years ?? deriveBackfillYears();
 
@@ -89,7 +95,11 @@ export async function runGazetteScraper(options: RunGazetteScraperOptions): Prom
             rawPdfPath: downloaded.filePath,
             contentHash: downloaded.contentHash,
           });
-          await writeAuditLogEntry(options.sql, inserted.id, downloaded.contentHash);
+          await writeAuditLogEntry(
+            options.sql,
+            inserted.id,
+            downloaded.contentHash,
+          );
           summary.issuesDownloaded += 1;
         } catch (err) {
           summary.issuesFailed += 1;

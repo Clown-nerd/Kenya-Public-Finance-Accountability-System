@@ -14,8 +14,8 @@
     "test": "vitest run",
     "lint": "eslint apps/api/src apps/api/test apps/scrapers scripts/migrate.ts scripts/scrape.ts vitest.config.ts eslint.config.js",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --write README.md package.json vitest.config.ts tsconfig.json eslint.config.js apps/api/src apps/api/test apps/scrapers scripts/migrate.ts scripts/scrape.ts docker-compose.yml .github/workflows/ci.yml",
-    "format:check": "prettier --check README.md package.json vitest.config.ts tsconfig.json eslint.config.js apps/api/src apps/api/test apps/scrapers 'scripts/*.ts' docker-compose.yml .github/workflows/ci.yml",
+    "format": "prettier --write README.md package.json vitest.config.ts tsconfig.json eslint.config.js .prettierrc.json 'apps/api/src/**/*.ts' 'apps/api/test/**/*.ts' 'apps/scrapers/**/*.ts' scripts/migrate.ts scripts/scrape.ts docker-compose.yml .github/workflows/ci.yml",
+    "format:check": "prettier --check README.md package.json vitest.config.ts tsconfig.json eslint.config.js .prettierrc.json 'apps/api/src/**/*.ts' 'apps/api/test/**/*.ts' 'apps/scrapers/**/*.ts' scripts/migrate.ts scripts/scrape.ts docker-compose.yml .github/workflows/ci.yml",
     "check-connectivity": "node scripts/check-connectivity.mjs"
   },
   "dependencies": {

@@ -7,7 +7,8 @@ const validRow = {
   entityType: 'ministries_departments_agencies',
   entityLabel: 'Ministries, Departments and Agencies',
   financialYearLabel: '2024/2025',
-  sourcePageUrl: 'https://www.oagkenya.go.ke/2024-2025-ministries-departments-and-agencies-reports',
+  sourcePageUrl:
+    'https://www.oagkenya.go.ke/2024-2025-ministries-departments-and-agencies-reports',
 };
 
 describe('ScrapedReportRowSchema', () => {
@@ -16,7 +17,10 @@ describe('ScrapedReportRowSchema', () => {
   });
 
   it('rejects an empty title', () => {
-    const result = ScrapedReportRowSchema.safeParse({ ...validRow, title: '   ' });
+    const result = ScrapedReportRowSchema.safeParse({
+      ...validRow,
+      title: '   ',
+    });
     expect(result.success).toBe(false);
   });
 
@@ -29,7 +33,10 @@ describe('ScrapedReportRowSchema', () => {
   });
 
   it('rejects a malformed pdfUrl', () => {
-    const result = ScrapedReportRowSchema.safeParse({ ...validRow, pdfUrl: 'not-a-url.pdf' });
+    const result = ScrapedReportRowSchema.safeParse({
+      ...validRow,
+      pdfUrl: 'not-a-url.pdf',
+    });
     expect(result.success).toBe(false);
   });
 
@@ -42,7 +49,10 @@ describe('ScrapedReportRowSchema', () => {
   });
 
   it('rejects a non-URL sourcePageUrl', () => {
-    const result = ScrapedReportRowSchema.safeParse({ ...validRow, sourcePageUrl: 'not a url' });
+    const result = ScrapedReportRowSchema.safeParse({
+      ...validRow,
+      sourcePageUrl: 'not a url',
+    });
     expect(result.success).toBe(false);
   });
 });

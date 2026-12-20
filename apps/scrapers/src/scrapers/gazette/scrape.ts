@@ -39,7 +39,11 @@ export function delay(ms: number): Promise<void> {
  */
 export async function gotoWithRetry(page: Page, url: string): Promise<void> {
   let lastError: unknown;
-  for (let attempt = 0; attempt <= GAZETTE_SCRAPER_CONFIG.maxRetriesPerPage; attempt++) {
+  for (
+    let attempt = 0;
+    attempt <= GAZETTE_SCRAPER_CONFIG.maxRetriesPerPage;
+    attempt++
+  ) {
     try {
       await page.goto(url, {
         waitUntil: 'networkidle',
@@ -84,14 +88,18 @@ export function parseGazetteRow(
   raw: RawGazetteRow,
   baseUrl: string = GAZETTE_BASE_URL,
   isSupplement: boolean = false,
-): { row: ScrapedGazetteRow; error?: undefined } | { row?: undefined; error: string } {
+):
+  | { row: ScrapedGazetteRow; error?: undefined }
+  | { row?: undefined; error: string } {
   // Extract date + issue number from the AKN URL path:
   // /akn/ke/officialGazette/2025-12-24/266/eng@2025-12-24
   const aknPathMatch = raw.relativeHref.match(
     /\/akn\/ke\/officialGazette\/(\d{4}-\d{2}-\d{2})\/(\d+)\/eng@(\d{4}-\d{2}-\d{2})/,
   );
   if (!aknPathMatch) {
-    return { error: `could not parse AKN path from href "${raw.relativeHref}"` };
+    return {
+      error: `could not parse AKN path from href "${raw.relativeHref}"`,
+    };
   }
 
   const gazetteDate = aknPathMatch[1]!;
@@ -99,14 +107,17 @@ export function parseGazetteRow(
   const issueNumber = parseInt(issueNumberRaw, 10);
 
   if (isNaN(issueNumber) || issueNumber <= 0) {
-    return { error: `invalid issue number "${issueNumberRaw}" in href "${raw.relativeHref}"` };
+    return {
+      error: `invalid issue number "${issueNumberRaw}" in href "${raw.relativeHref}"`,
+    };
   }
 
   const sourcePageUrl = `${baseUrl}${raw.relativeHref}`;
   const pdfUrl = `${sourcePageUrl}/source.pdf`;
 
   const issueTypeText = raw.issueTypeText.trim().toLowerCase();
-  const issueType: 'special' | 'weekly' = issueTypeText === 'special issue' ? 'special' : 'weekly';
+  const issueType: 'special' | 'weekly' =
+    issueTypeText === 'special issue' ? 'special' : 'weekly';
 
   const parsed = ScrapedGazetteRowSchema.safeParse({
     title: raw.titleText,
@@ -134,7 +145,9 @@ export function parseGazetteRow(
  *
  * We skip any row whose first <td> has class "cell-group" (it's a month header).
  */
-export async function extractRawRowsFromPage(page: Page): Promise<RawGazetteRow[]> {
+export async function extractRawRowsFromPage(
+  page: Page,
+): Promise<RawGazetteRow[]> {
   return page.$$eval('table.doc-table tbody tr, table.doc-table tr', (trs) => {
     const results: Array<{
       titleText: string;
@@ -166,7 +179,9 @@ export async function extractRawRowsFromPage(page: Page): Promise<RawGazetteRow[
       // Remaining cells (no class): issueTypeText, issueNumberText
       // We find the two <td>s that are NOT td.cell-title and NOT td.cell-date
       const otherCells = cells.filter(
-        (td) => !td.classList.contains('cell-title') && !td.classList.contains('cell-date'),
+        (td) =>
+          !td.classList.contains('cell-title') &&
+          !td.classList.contains('cell-date'),
       );
 
       const issueTypeText = otherCells[0]?.textContent?.trim() ?? '';
@@ -184,7 +199,10 @@ export async function extractRawRowsFromPage(page: Page): Promise<RawGazetteRow[
  * Loads the page, extracts all rows, validates each, and returns them.
  * Per-row errors are collected rather than thrown.
  */
-export async function scrapeYear(page: Page, year: number): Promise<YearScrapeResult> {
+export async function scrapeYear(
+  page: Page,
+  year: number,
+): Promise<YearScrapeResult> {
   const result: YearScrapeResult = { year, rows: [], errors: [] };
   const url = `${GAZETTE_BASE_URL}/gazettes/${year}`;
   const supplementUrl = `${GAZETTE_BASE_URL}/gazettes/${year}?type=supplements`;
@@ -201,7 +219,10 @@ export async function scrapeYear(page: Page, year: number): Promise<YearScrapeRe
       }
     }
   } catch (err) {
-    result.errors.push({ context: `load supplements view ${supplementUrl}`, message: String(err) });
+    result.errors.push({
+      context: `load supplements view ${supplementUrl}`,
+      message: String(err),
+    });
   }
 
   // Then, load the full year listing
@@ -216,7 +237,10 @@ export async function scrapeYear(page: Page, year: number): Promise<YearScrapeRe
   try {
     rawRows = await extractRawRowsFromPage(page);
   } catch (err) {
-    result.errors.push({ context: `extract rows from ${url}`, message: String(err) });
+    result.errors.push({
+      context: `extract rows from ${url}`,
+      message: String(err),
+    });
     return result;
   }
 
@@ -235,4 +259,3 @@ export async function scrapeYear(page: Page, year: number): Promise<YearScrapeRe
 
   return result;
 }
-

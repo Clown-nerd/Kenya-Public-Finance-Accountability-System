@@ -25,12 +25,14 @@ export const COB_CATEGORIES: readonly CobCategoryConfig[] = [
   {
     governmentLevel: 'national',
     label: 'National Government',
-    landingPath: '/publications/national-government-budget-implementation-review-reports/',
+    landingPath:
+      '/publications/national-government-budget-implementation-review-reports/',
   },
   {
     governmentLevel: 'county',
     label: 'County Governments',
-    landingPath: '/reports/consolidated-county-budget-implementation-review-reports/',
+    landingPath:
+      '/reports/consolidated-county-budget-implementation-review-reports/',
   },
 ] as const;
 

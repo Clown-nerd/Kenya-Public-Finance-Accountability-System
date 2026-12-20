@@ -2,12 +2,16 @@ import { chromium } from 'playwright';
 import postgres from 'postgres';
 import { OAG_CATEGORIES, type OagCategoryConfig } from './config.js';
 import { downloadPdf } from './download.js';
-import { findExistingSourceUrls, insertAuditReport, writeAuditLogEntry } from './persist.js';
+import {
+  findExistingSourceUrls,
+  insertAuditReport,
+  writeAuditLogEntry,
+} from './persist.js';
 import { scrapeCategory } from './scrape.js';
 import type { ScrapeRunSummary } from './types.js';
 
 export interface RunOagScraperOptions {
-  sql: postgres.Sql<{}>;
+  sql: postgres.Sql;
   /** Root directory for downloaded PDFs, e.g. "/storage" per the project convention. */
   storageRoot: string;
   /** Restrict the run to specific categories -- mainly for targeted re-runs. Defaults to all. */
@@ -25,7 +29,9 @@ export interface RunOagScraperOptions {
  * failure; individual errors are collected into the returned summary so one
  * bad page or one bad PDF doesn't take down the whole run.
  */
-export async function runOagScraper(options: RunOagScraperOptions): Promise<ScrapeRunSummary> {
+export async function runOagScraper(
+  options: RunOagScraperOptions,
+): Promise<ScrapeRunSummary> {
   const startedAt = new Date();
   const categories = options.categories ?? OAG_CATEGORIES;
 
@@ -80,7 +86,11 @@ export async function runOagScraper(options: RunOagScraperOptions): Promise<Scra
             title: row.title,
             contentHash: downloaded.contentHash,
           });
-          await writeAuditLogEntry(options.sql, inserted.id, downloaded.contentHash);
+          await writeAuditLogEntry(
+            options.sql,
+            inserted.id,
+            downloaded.contentHash,
+          );
           summary.reportsDownloaded += 1;
         } catch (err) {
           summary.reportsFailed += 1;

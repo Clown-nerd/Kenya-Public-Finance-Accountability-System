@@ -22,7 +22,7 @@ export interface AuditReportInsert {
  * so the caller can skip re-downloading/re-inserting known reports.
  */
 export async function findExistingSourceUrls(
-  sql: postgres.Sql<{}>,
+  sql: postgres.Sql,
   urls: string[],
 ): Promise<Set<string>> {
   if (urls.length === 0) return new Set();
@@ -33,7 +33,7 @@ export async function findExistingSourceUrls(
 }
 
 export async function insertAuditReport(
-  sql: postgres.Sql<{}>,
+  sql: postgres.Sql,
   report: AuditReportInsert,
 ): Promise<{ id: number }> {
   // 1. Resolve or insert financial_year_id from financial_years table
@@ -51,7 +51,9 @@ export async function insertAuditReport(
   `;
   const financialYearId = fyRows[0]?.id;
   if (!financialYearId) {
-    throw new Error(`Could not resolve financial_year_id for label ${report.financialYearLabel}`);
+    throw new Error(
+      `Could not resolve financial_year_id for label ${report.financialYearLabel}`,
+    );
   }
 
   // 2. Insert into audit_reports
@@ -82,7 +84,7 @@ export async function insertAuditReport(
 
 /** Append-only audit trail entry, per project convention: every ingested record is hashed and logged. */
 export async function writeAuditLogEntry(
-  sql: postgres.Sql<{}>,
+  sql: postgres.Sql,
   recordId: number,
   contentHash: string,
 ): Promise<void> {

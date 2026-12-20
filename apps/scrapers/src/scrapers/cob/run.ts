@@ -2,19 +2,25 @@ import { chromium } from 'playwright';
 import postgres from 'postgres';
 import { COB_CATEGORIES, type CobCategoryConfig } from './config.js';
 import { downloadPdf } from './download.js';
-import { findExistingSourceUrls, insertCobReport, writeAuditLogEntry } from './persist.js';
+import {
+  findExistingSourceUrls,
+  insertCobReport,
+  writeAuditLogEntry,
+} from './persist.js';
 import { scrapeCategory } from './scrape.js';
 import type { ScrapeRunSummary } from './types.js';
 
 export interface RunCobScraperOptions {
-  sql: postgres.Sql<{}>;
+  sql: postgres.Sql;
   /** Root directory for downloaded PDFs, e.g. "/storage" per the project convention. */
   storageRoot: string;
   /** Restrict the run to specific categories. Defaults to all. */
   categories?: readonly CobCategoryConfig[];
 }
 
-export async function runCobScraper(options: RunCobScraperOptions): Promise<ScrapeRunSummary> {
+export async function runCobScraper(
+  options: RunCobScraperOptions,
+): Promise<ScrapeRunSummary> {
   const startedAt = new Date();
   const categories = options.categories ?? COB_CATEGORIES;
 
@@ -69,7 +75,11 @@ export async function runCobScraper(options: RunCobScraperOptions): Promise<Scra
             title: row.title,
             contentHash: downloaded.contentHash,
           });
-          await writeAuditLogEntry(options.sql, inserted.id, downloaded.contentHash);
+          await writeAuditLogEntry(
+            options.sql,
+            inserted.id,
+            downloaded.contentHash,
+          );
           summary.reportsDownloaded += 1;
         } catch (err) {
           summary.reportsFailed += 1;

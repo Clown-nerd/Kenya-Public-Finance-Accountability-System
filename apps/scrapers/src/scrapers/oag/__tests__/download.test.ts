@@ -11,14 +11,15 @@ const sampleRow: ScrapedReportRow = {
   entityType: 'ministries_departments_agencies',
   entityLabel: 'Ministries, Departments and Agencies',
   financialYearLabel: '2024/2025',
-  sourcePageUrl: 'https://www.oagkenya.go.ke/2024-2025-ministries-departments-and-agencies-reports',
+  sourcePageUrl:
+    'https://www.oagkenya.go.ke/2024-2025-ministries-departments-and-agencies-reports',
 };
 
 describe('slugify', () => {
   it('lowercases, strips punctuation, and hyphenates', () => {
-    expect(slugify("Auditor-General's Report on National Government 2024/2025")).toBe(
-      'auditor-general-s-report-on-national-government-2024-2025',
-    );
+    expect(
+      slugify("Auditor-General's Report on National Government 2024/2025"),
+    ).toBe('auditor-general-s-report-on-national-government-2024-2025');
   });
 
   it('falls back to a placeholder for empty input', () => {
@@ -46,7 +47,10 @@ describe('downloadPdf', () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
-    storageRoot = path.join(tmpdir(), `oag-scraper-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    storageRoot = path.join(
+      tmpdir(),
+      `oag-scraper-test-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    );
   });
 
   afterEach(async () => {
@@ -55,12 +59,19 @@ describe('downloadPdf', () => {
   });
 
   it('writes a valid PDF to disk and returns its sha256 hash', async () => {
-    const pdfBytes = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.from('fake pdf body')]);
+    const pdfBytes = Buffer.concat([
+      Buffer.from('%PDF-1.4\n'),
+      Buffer.from('fake pdf body'),
+    ]);
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       statusText: 'OK',
-      arrayBuffer: async () => pdfBytes.buffer.slice(pdfBytes.byteOffset, pdfBytes.byteOffset + pdfBytes.byteLength),
+      arrayBuffer: async () =>
+        pdfBytes.buffer.slice(
+          pdfBytes.byteOffset,
+          pdfBytes.byteOffset + pdfBytes.byteLength,
+        ),
     }) as unknown as typeof fetch;
 
     const result = await downloadPdf(sampleRow, storageRoot);
@@ -88,10 +99,16 @@ describe('downloadPdf', () => {
       ok: true,
       status: 200,
       statusText: 'OK',
-      arrayBuffer: async () => htmlBytes.buffer.slice(htmlBytes.byteOffset, htmlBytes.byteOffset + htmlBytes.byteLength),
+      arrayBuffer: async () =>
+        htmlBytes.buffer.slice(
+          htmlBytes.byteOffset,
+          htmlBytes.byteOffset + htmlBytes.byteLength,
+        ),
     }) as unknown as typeof fetch;
 
-    await expect(downloadPdf(sampleRow, storageRoot)).rejects.toThrow('does not look like a PDF');
+    await expect(downloadPdf(sampleRow, storageRoot)).rejects.toThrow(
+      'does not look like a PDF',
+    );
   });
 
   it('throws on a 0-byte response', async () => {
@@ -102,6 +119,8 @@ describe('downloadPdf', () => {
       arrayBuffer: async () => new ArrayBuffer(0),
     }) as unknown as typeof fetch;
 
-    await expect(downloadPdf(sampleRow, storageRoot)).rejects.toThrow('0 bytes');
+    await expect(downloadPdf(sampleRow, storageRoot)).rejects.toThrow(
+      '0 bytes',
+    );
   });
 });

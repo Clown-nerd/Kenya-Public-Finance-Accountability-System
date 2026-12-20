@@ -8,10 +8,15 @@ import type { CobGovernmentLevel } from './config.js';
  */
 export const ScrapedCobReportRowSchema = z.object({
   title: z.string().trim().min(1, 'report title must not be empty'),
-  pdfUrl: z.string().url().refine((u) => u.toLowerCase().endsWith('.pdf') || u.includes('download'), {
-    message: 'expected a direct link to a PDF download',
-  }),
-  governmentLevel: z.custom<CobGovernmentLevel>((v) => typeof v === 'string' && (v === 'national' || v === 'county')),
+  pdfUrl: z
+    .string()
+    .url()
+    .refine((u) => u.toLowerCase().endsWith('.pdf') || u.includes('download'), {
+      message: 'expected a direct link to a PDF download',
+    }),
+  governmentLevel: z.custom<CobGovernmentLevel>(
+    (v) => typeof v === 'string' && (v === 'national' || v === 'county'),
+  ),
   /** Financial year label as it appears on the site, e.g. "2024/2025" or extracted from title. */
   financialYearLabel: z
     .string()
@@ -27,7 +32,11 @@ export type ScrapedCobReportRow = z.infer<typeof ScrapedCobReportRowSchema>;
  * known to be a duplicate, in which case downloadedAt/filePath/contentHash
  * will be undefined and `status` explains why).
  */
-export const ScrapeStatusSchema = z.enum(['downloaded', 'duplicate_skipped', 'failed']);
+export const ScrapeStatusSchema = z.enum([
+  'downloaded',
+  'duplicate_skipped',
+  'failed',
+]);
 export type ScrapeStatus = z.infer<typeof ScrapeStatusSchema>;
 
 export const ProcessedCobReportSchema = z.object({

@@ -21,10 +21,18 @@ export function slugifyGazetteIssue(row: ScrapedGazetteRow): string {
  * Build the storage path for a gazette PDF.
  * Layout: {storageRoot}/gazette/{year}/{date}-issue-{N}.pdf
  */
-export function buildStoragePath(storageRoot: string, row: ScrapedGazetteRow): string {
+export function buildStoragePath(
+  storageRoot: string,
+  row: ScrapedGazetteRow,
+): string {
   const year = row.gazetteDate.slice(0, 4);
   const filename = `${slugifyGazetteIssue(row)}.pdf`;
-  return path.join(storageRoot, GAZETTE_SCRAPER_CONFIG.storageSubdir, year, filename);
+  return path.join(
+    storageRoot,
+    GAZETTE_SCRAPER_CONFIG.storageSubdir,
+    year,
+    filename,
+  );
 }
 
 /**
@@ -39,7 +47,9 @@ export async function downloadPdf(
 ): Promise<DownloadedFile> {
   const response = await fetch(row.pdfUrl);
   if (!response.ok) {
-    throw new Error(`GET ${row.pdfUrl} failed: ${response.status} ${response.statusText}`);
+    throw new Error(
+      `GET ${row.pdfUrl} failed: ${response.status} ${response.statusText}`,
+    );
   }
 
   const buffer = Buffer.from(await response.arrayBuffer());
@@ -50,7 +60,9 @@ export async function downloadPdf(
   // Government PDF links occasionally return an HTML error/redirect page with a 200 status.
   // Catch that here rather than silently writing garbage into /storage.
   if (buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
-    throw new Error(`Response for ${row.pdfUrl} does not look like a PDF (missing %PDF- header)`);
+    throw new Error(
+      `Response for ${row.pdfUrl} does not look like a PDF (missing %PDF- header)`,
+    );
   }
 
   const contentHash = createHash('sha256').update(buffer).digest('hex');

@@ -12,7 +12,8 @@ vi.mock('node:fs/promises', () => ({
 describe('COB download logic', () => {
   it('builds a clean storage path', () => {
     const row: ScrapedCobReportRow = {
-      title: 'National Government Budget Implementation Review Report for First Nine months FY 2025/26',
+      title:
+        'National Government Budget Implementation Review Report for First Nine months FY 2025/26',
       pdfUrl: 'https://cob.go.ke/download/test/?wpdmdl=123',
       governmentLevel: 'national',
       financialYearLabel: '2025/2026',
@@ -39,10 +40,15 @@ describe('COB download logic', () => {
     // Mock fetch returning HTML instead of PDF
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      arrayBuffer: () => Promise.resolve(new TextEncoder().encode('<html><body>Fake PDF!</body></html>')),
+      arrayBuffer: () =>
+        Promise.resolve(
+          new TextEncoder().encode('<html><body>Fake PDF!</body></html>'),
+        ),
     });
 
-    await expect(downloadPdf(row, '/tmp/storage')).rejects.toThrow(/missing %PDF- header/);
+    await expect(downloadPdf(row, '/tmp/storage')).rejects.toThrow(
+      /missing %PDF- header/,
+    );
   });
 
   it('downloads and hashes a valid PDF', async () => {
@@ -64,9 +70,9 @@ describe('COB download logic', () => {
     });
 
     // fs methods are already mocked via vi.mock
-    
+
     const result = await downloadPdf(row, '/tmp/storage');
-    
+
     expect(result.contentHash).toBe(expectedHash);
     expect(result.byteLength).toBe(pdfContent.length);
     expect(fs.writeFile).toHaveBeenCalled();

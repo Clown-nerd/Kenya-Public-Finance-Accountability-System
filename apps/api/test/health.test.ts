@@ -29,7 +29,11 @@ describe('GET /api/health (liveness)', () => {
 
     expect(response.statusCode).toBe(200);
 
-    const body = response.json<{ status: string; service: string; timestamp: string }>();
+    const body = response.json<{
+      status: string;
+      service: string;
+      timestamp: string;
+    }>();
     expect(body.status).toBe('ok');
     expect(body.service).toBe('kpfas-api');
     expect(typeof body.timestamp).toBe('string');

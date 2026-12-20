@@ -21,24 +21,35 @@ describe('extractReportRowFromTableRow', () => {
   it('picks the pdf anchor and the longer title anchor text', () => {
     const row: TableRowData = {
       anchors: [
-        { href: 'https://www.oagkenya.go.ke/wp-content/uploads/2026/06/report.pdf#new_tab', text: 'Auditor-General Report 2024/2025' },
-        { href: 'https://www.oagkenya.go.ke/wp-content/uploads/2026/06/report.pdf', text: 'Download' },
+        {
+          href: 'https://www.oagkenya.go.ke/wp-content/uploads/2026/06/report.pdf#new_tab',
+          text: 'Auditor-General Report 2024/2025',
+        },
+        {
+          href: 'https://www.oagkenya.go.ke/wp-content/uploads/2026/06/report.pdf',
+          text: 'Download',
+        },
       ],
       firstCellText: 'Auditor-General Report 2024/2025',
     };
     const result = extractReportRowFromTableRow(row);
     expect(result).toEqual({
       title: 'Auditor-General Report 2024/2025',
-      pdfUrl: 'https://www.oagkenya.go.ke/wp-content/uploads/2026/06/report.pdf',
+      pdfUrl:
+        'https://www.oagkenya.go.ke/wp-content/uploads/2026/06/report.pdf',
     });
   });
 
   it('strips a #new_tab fragment from the pdf url', () => {
     const row: TableRowData = {
-      anchors: [{ href: 'https://example.com/a.pdf#new_tab', text: 'Some Report' }],
+      anchors: [
+        { href: 'https://example.com/a.pdf#new_tab', text: 'Some Report' },
+      ],
       firstCellText: '',
     };
-    expect(extractReportRowFromTableRow(row)?.pdfUrl).toBe('https://example.com/a.pdf');
+    expect(extractReportRowFromTableRow(row)?.pdfUrl).toBe(
+      'https://example.com/a.pdf',
+    );
   });
 
   it('falls back to the first cell text when no anchor has real title text', () => {
@@ -46,7 +57,9 @@ describe('extractReportRowFromTableRow', () => {
       anchors: [{ href: 'https://example.com/a.pdf', text: 'DL' }],
       firstCellText: 'Report Title From Cell',
     };
-    expect(extractReportRowFromTableRow(row)?.title).toBe('Report Title From Cell');
+    expect(extractReportRowFromTableRow(row)?.title).toBe(
+      'Report Title From Cell',
+    );
   });
 
   it('returns null when the row has no pdf link (e.g. a header row)', () => {
@@ -97,7 +110,12 @@ describe('scrapeReportsFromFyPage', () => {
   it('dedupes rows that share the same final pdf url', async () => {
     const evalMock = vi.fn().mockResolvedValue([
       {
-        anchors: [{ href: 'https://example.com/report.pdf#new_tab', text: 'Report Title' }],
+        anchors: [
+          {
+            href: 'https://example.com/report.pdf#new_tab',
+            text: 'Report Title',
+          },
+        ],
         firstCellText: 'Report Title',
       },
       {
@@ -105,13 +123,18 @@ describe('scrapeReportsFromFyPage', () => {
         firstCellText: 'Report Title',
       },
       {
-        anchors: [{ href: 'https://example.com/other.pdf', text: 'Other Report' }],
+        anchors: [
+          { href: 'https://example.com/other.pdf', text: 'Other Report' },
+        ],
         firstCellText: 'Other Report',
       },
     ]);
     const page = makeFakePage({ $$eval: evalMock });
 
-    const rows = await scrapeReportsFromFyPage(page, 'https://example.com/fy-page');
+    const rows = await scrapeReportsFromFyPage(
+      page,
+      'https://example.com/fy-page',
+    );
 
     expect(rows).toHaveLength(2);
     expect(rows.map((r) => r.pdfUrl)).toEqual([
@@ -133,7 +156,12 @@ describe('scrapeCategory', () => {
         // second call: scrapeReportsFromFyPage for that one FY page
         .mockResolvedValueOnce([
           {
-            anchors: [{ href: 'https://www.oagkenya.go.ke/wp-content/uploads/2026/06/report.pdf', text: 'AG Report 2024/2025' }],
+            anchors: [
+              {
+                href: 'https://www.oagkenya.go.ke/wp-content/uploads/2026/06/report.pdf',
+                text: 'AG Report 2024/2025',
+              },
+            ],
             firstCellText: 'AG Report 2024/2025',
           },
         ]),
@@ -145,7 +173,8 @@ describe('scrapeCategory', () => {
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]).toMatchObject({
       title: 'AG Report 2024/2025',
-      pdfUrl: 'https://www.oagkenya.go.ke/wp-content/uploads/2026/06/report.pdf',
+      pdfUrl:
+        'https://www.oagkenya.go.ke/wp-content/uploads/2026/06/report.pdf',
       entityType: OAG_CATEGORIES[0]!.entityType,
       financialYearLabel: '2024/2025',
     });
@@ -161,7 +190,12 @@ describe('scrapeCategory', () => {
         .mockResolvedValueOnce([
           {
             // pdfUrl ends in .pdf but the title will be empty after trim -> fails ScrapedReportRowSchema
-            anchors: [{ href: 'https://www.oagkenya.go.ke/wp-content/uploads/2026/06/x.pdf', text: '   ' }],
+            anchors: [
+              {
+                href: 'https://www.oagkenya.go.ke/wp-content/uploads/2026/06/x.pdf',
+                text: '   ',
+              },
+            ],
             firstCellText: '   ',
           },
         ]),
@@ -180,15 +214,19 @@ describe('scrapeCategory', () => {
       .mockRejectedValue(new Error('net::ERR_CONNECTION_RESET')); // every FY page navigation fails
     const page = makeFakePage({
       goto: gotoMock,
-      $$eval: vi.fn().mockResolvedValueOnce([
-        'https://www.oagkenya.go.ke/2024-2025-ministries-departments-and-agencies-reports',
-      ]),
+      $$eval: vi
+        .fn()
+        .mockResolvedValueOnce([
+          'https://www.oagkenya.go.ke/2024-2025-ministries-departments-and-agencies-reports',
+        ]),
     });
 
     const result = await scrapeCategory(page, OAG_CATEGORIES[0]!);
 
     expect(result.rows).toEqual([]);
     expect(result.errors).toHaveLength(1);
-    expect(result.errors[0]?.context).toContain('2024-2025-ministries-departments-and-agencies-reports');
+    expect(result.errors[0]?.context).toContain(
+      '2024-2025-ministries-departments-and-agencies-reports',
+    );
   });
 });

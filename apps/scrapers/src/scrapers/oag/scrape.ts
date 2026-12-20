@@ -1,5 +1,9 @@
 import type { Page } from 'playwright';
-import { OAG_BASE_URL, OAG_SCRAPER_CONFIG, type OagCategoryConfig } from './config.js';
+import {
+  OAG_BASE_URL,
+  OAG_SCRAPER_CONFIG,
+  type OagCategoryConfig,
+} from './config.js';
 import { ScrapedReportRowSchema, type ScrapedReportRow } from './types.js';
 
 /** Matches FY sub-page URL slugs like "/2024-2025-ministries-...-reports". */
@@ -28,7 +32,11 @@ function delay(ms: number): Promise<void> {
  */
 export async function gotoWithRetry(page: Page, url: string): Promise<void> {
   let lastError: unknown;
-  for (let attempt = 0; attempt <= OAG_SCRAPER_CONFIG.maxRetriesPerPage; attempt++) {
+  for (
+    let attempt = 0;
+    attempt <= OAG_SCRAPER_CONFIG.maxRetriesPerPage;
+    attempt++
+  ) {
     try {
       await page.goto(url, {
         waitUntil: 'networkidle',
@@ -87,7 +95,10 @@ export async function discoverFinancialYearPages(
     if (seen.has(normalizedUrl)) continue;
     seen.add(normalizedUrl);
 
-    fyPages.push({ url: normalizedUrl, financialYearLabel: `${startYear}/${endYear}` });
+    fyPages.push({
+      url: normalizedUrl,
+      financialYearLabel: `${startYear}/${endYear}`,
+    });
   }
 
   return fyPages;
@@ -111,15 +122,23 @@ export interface TableRowData {
  * at the same (or an equivalent) PDF in another; this picks the PDF link and
  * the best available title text for a single row.
  */
-export function extractReportRowFromTableRow(row: TableRowData): RawReportRow | null {
-  const pdfAnchor = row.anchors.find((a) => a.href.toLowerCase().split('#')[0]?.endsWith('.pdf'));
+export function extractReportRowFromTableRow(
+  row: TableRowData,
+): RawReportRow | null {
+  const pdfAnchor = row.anchors.find((a) =>
+    a.href.toLowerCase().split('#')[0]?.endsWith('.pdf'),
+  );
   if (!pdfAnchor) return null;
 
   const pdfUrl = pdfAnchor.href.split('#')[0] ?? pdfAnchor.href;
   // Prefer an anchor with real descriptive text (rules out things like a bare "Download"
   // link); fall back to the row's first cell, then finally to the pdf anchor's own text.
   const descriptiveAnchor = row.anchors.find((a) => a.text.trim().length > 3);
-  const title = (descriptiveAnchor?.text || row.firstCellText || pdfAnchor.text).trim();
+  const title = (
+    descriptiveAnchor?.text ||
+    row.firstCellText ||
+    pdfAnchor.text
+  ).trim();
 
   if (!title || !pdfUrl) return null;
   return { title, pdfUrl };
@@ -130,7 +149,10 @@ export function extractReportRowFromTableRow(row: TableRowData): RawReportRow | 
  * a PDF. De-dupes by final PDF URL so a title+download-link pair (common in
  * OAG's tables) doesn't produce two rows for the same report.
  */
-export async function scrapeReportsFromFyPage(page: Page, fyUrl: string): Promise<RawReportRow[]> {
+export async function scrapeReportsFromFyPage(
+  page: Page,
+  fyUrl: string,
+): Promise<RawReportRow[]> {
   await gotoWithRetry(page, fyUrl);
 
   const tableRows = await page.$$eval('table tr', (trs) =>
@@ -168,7 +190,10 @@ export async function scrapeCategory(
   try {
     fyPages = await discoverFinancialYearPages(page, category);
   } catch (err) {
-    result.errors.push({ context: `discover FY pages for ${category.label}`, message: String(err) });
+    result.errors.push({
+      context: `discover FY pages for ${category.label}`,
+      message: String(err),
+    });
     return result;
   }
 
@@ -179,7 +204,10 @@ export async function scrapeCategory(
     try {
       rawRows = await scrapeReportsFromFyPage(page, fyPage.url);
     } catch (err) {
-      result.errors.push({ context: `scrape ${fyPage.url}`, message: String(err) });
+      result.errors.push({
+        context: `scrape ${fyPage.url}`,
+        message: String(err),
+      });
       continue;
     }
 

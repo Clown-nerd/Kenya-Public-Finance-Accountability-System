@@ -23,8 +23,10 @@ describe('parseGazetteRow', () => {
       gazetteDate: '2025-12-24',
       issueType: 'weekly',
       isSupplement: false,
-      pdfUrl: 'https://new.kenyalaw.org/akn/ke/officialGazette/2025-12-24/266/eng@2025-12-24/source.pdf',
-      sourcePageUrl: 'https://new.kenyalaw.org/akn/ke/officialGazette/2025-12-24/266/eng@2025-12-24',
+      pdfUrl:
+        'https://new.kenyalaw.org/akn/ke/officialGazette/2025-12-24/266/eng@2025-12-24/source.pdf',
+      sourcePageUrl:
+        'https://new.kenyalaw.org/akn/ke/officialGazette/2025-12-24/266/eng@2025-12-24',
     });
   });
 
@@ -77,7 +79,10 @@ describe('parseGazetteRow', () => {
   });
 
   it('handles "special issue" (case-insensitive / trailing whitespace)', () => {
-    const raw: RawGazetteRow = { ...validRaw, issueTypeText: '  Special Issue  ' };
+    const raw: RawGazetteRow = {
+      ...validRaw,
+      issueTypeText: '  Special Issue  ',
+    };
     const result = parseGazetteRow(raw, 'https://new.kenyalaw.org');
     expect(result.row?.issueType).toBe('special');
   });
@@ -179,16 +184,23 @@ describe('downloadPdf', () => {
     gazetteDate: '2025-01-03',
     issueType: 'weekly',
     isSupplement: false,
-    pdfUrl: 'https://new.kenyalaw.org/akn/ke/officialGazette/2025-01-03/1/eng@2025-01-03/source.pdf',
-    sourcePageUrl: 'https://new.kenyalaw.org/akn/ke/officialGazette/2025-01-03/1/eng@2025-01-03',
+    pdfUrl:
+      'https://new.kenyalaw.org/akn/ke/officialGazette/2025-01-03/1/eng@2025-01-03/source.pdf',
+    sourcePageUrl:
+      'https://new.kenyalaw.org/akn/ke/officialGazette/2025-01-03/1/eng@2025-01-03',
   };
 
   it('rejects responses missing the %PDF- header', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
-      arrayBuffer: () => Promise.resolve(new TextEncoder().encode('<html><body>Not a PDF</body></html>')),
+      arrayBuffer: () =>
+        Promise.resolve(
+          new TextEncoder().encode('<html><body>Not a PDF</body></html>'),
+        ),
     });
-    await expect(downloadPdf(mockRow, '/storage')).rejects.toThrow(/missing %PDF- header/);
+    await expect(downloadPdf(mockRow, '/storage')).rejects.toThrow(
+      /missing %PDF- header/,
+    );
   });
 
   it('downloads and hashes a valid PDF', async () => {
@@ -204,7 +216,9 @@ describe('downloadPdf', () => {
     expect(result.contentHash).toBe(expectedHash);
     expect(result.byteLength).toBe(pdfContent.length);
     expect(fs.writeFile).toHaveBeenCalled();
-    expect(result.filePath).toBe('/storage/gazette/2025/2025-01-03-issue-1.pdf');
+    expect(result.filePath).toBe(
+      '/storage/gazette/2025/2025-01-03-issue-1.pdf',
+    );
   });
 
   it('rejects a non-OK HTTP response', async () => {

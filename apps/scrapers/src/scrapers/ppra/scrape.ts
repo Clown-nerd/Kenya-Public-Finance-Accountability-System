@@ -6,7 +6,31 @@
  */
 
 import { PPRA_BASE_URL, PPRA_SCRAPER_CONFIG } from './config.js';
-import { ScrapedProcurementRowSchema, type ScrapedProcurementRow } from './types.js';
+import { z } from 'zod';
+import {
+  ScrapedProcurementRowSchema,
+  type ScrapedProcurementRow,
+} from './types.js';
+
+const PpraApiItemSchema = z
+  .object({
+    contract_number: z.unknown().optional(),
+    pe_id: z.unknown().optional(),
+    supplier: z
+      .object({ name: z.unknown().optional() })
+      .nullable()
+      .optional(),
+    amount: z.unknown().optional(),
+    award_date: z.string().nullable().optional(),
+  })
+  .passthrough();
+
+const PpraApiResponseSchema = z
+  .object({
+    data: z.array(z.unknown()).optional(),
+    next_page_url: z.string().nullable().optional(),
+  })
+  .passthrough();
 
 export interface PpraScrapeResult {
   rows: ScrapedProcurementRow[];
@@ -18,9 +42,16 @@ export function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function fetchWithRetry(url: string, init?: RequestInit): Promise<Response> {
+export async function fetchWithRetry(
+  url: string,
+  init?: RequestInit,
+): Promise<Response> {
   let lastError: unknown;
-  for (let attempt = 0; attempt <= PPRA_SCRAPER_CONFIG.maxRetriesPerPage; attempt++) {
+  for (
+    let attempt = 0;
+    attempt <= PPRA_SCRAPER_CONFIG.maxRetriesPerPage;
+    attempt++
+  ) {
     try {
       const response = await fetch(url, init);
       if (!response.ok) {
@@ -42,12 +73,13 @@ export async function fetchWithRetry(url: string, init?: RequestInit): Promise<R
 /**
  * Pure extraction logic outside of fetch wrapper for testability.
  */
-export function extractRowFromApiItem(item: any): ScrapedProcurementRow | null {
-  const ppra_reference = item.contract_number;
-  const ministry_id = item.pe_id;
-  const supplier_name = item.supplier?.name;
-  const contract_value = item.amount;
-  const award_date = item.award_date ? new Date(item.award_date) : undefined;
+export function extractRowFromApiItem(item: unknown): ScrapedProcurementRow | null {
+  const rawItem = PpraApiItemSchema.parse(item);
+  const ppra_reference = rawItem.contract_number;
+  const ministry_id = rawItem.pe_id;
+  const supplier_name = rawItem.supplier?.name;
+  const contract_value = rawItem.amount;
+  const award_date = rawItem.award_date ? new Date(rawItem.award_date) : undefined;
 
   const parsed = ScrapedProcurementRowSchema.safeParse({
     ppra_reference,
@@ -64,24 +96,28 @@ export function extractRowFromApiItem(item: any): ScrapedProcurementRow | null {
   }
 }
 
-export async function fetchPpraContractsPage(pageNumber: number, perPage: number = 100): Promise<{ rawItems: any[], nextPageUrl?: string, totalPages: number }> {
+export async function fetchPpraContractsPage(
+  pageNumber: number,
+  perPage: number = 100,
+): Promise<{ rawItems: unknown[]; nextPageUrl?: string }> {
   const url = `${PPRA_BASE_URL}/api/get/all/published-contracts?perpage=${perPage}&page=${pageNumber}`;
   const response = await fetchWithRetry(url, {
     headers: {
-      'Accept': 'application/json',
-      'X-Requested-With': 'XMLHttpRequest'
-    }
+      Accept: 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+    },
   });
 
-  const data = await response.json();
-  const rawItems = data.data || [];
-  const nextPageUrl = data.next_page_url;
-  const totalPages = data.last_page;
+  const data = PpraApiResponseSchema.parse(await response.json());
+  const rawItems = data.data ?? [];
+  const nextPageUrl = data.next_page_url ?? undefined;
 
-  return { rawItems, nextPageUrl, totalPages };
+  return { rawItems, nextPageUrl };
 }
 
-export async function runPpraScraper(maxPages?: number): Promise<PpraScrapeResult> {
+export async function runPpraScraper(
+  maxPages?: number,
+): Promise<PpraScrapeResult> {
   const result: PpraScrapeResult = { rows: [], errors: [] };
   let currentPage = 1;
   let hasNext = true;
@@ -92,8 +128,9 @@ export async function runPpraScraper(maxPages?: number): Promise<PpraScrapeResul
     }
 
     try {
-      const { rawItems, nextPageUrl } = await fetchPpraContractsPage(currentPage);
-      
+      const { rawItems, nextPageUrl } =
+        await fetchPpraContractsPage(currentPage);
+
       for (const raw of rawItems) {
         try {
           const row = extractRowFromApiItem(raw);
@@ -101,8 +138,12 @@ export async function runPpraScraper(maxPages?: number): Promise<PpraScrapeResul
             result.rows.push(row);
           }
         } catch (err) {
+          const contractNumber =
+            typeof raw === 'object' && raw !== null && 'contract_number' in raw
+              ? String(raw.contract_number)
+              : 'unknown';
           result.errors.push({
-            context: `validate row "${raw.contract_number}" on page ${currentPage}`,
+            context: `validate row "${contractNumber}" on page ${currentPage}`,
             message: String(err instanceof Error ? err.message : err),
           });
         }
@@ -110,13 +151,16 @@ export async function runPpraScraper(maxPages?: number): Promise<PpraScrapeResul
 
       hasNext = !!nextPageUrl;
       currentPage++;
-      
+
       if (hasNext) {
         await delay(PPRA_SCRAPER_CONFIG.navigationDelayMs);
       }
     } catch (err) {
-      result.errors.push({ context: `fetch page ${currentPage}`, message: String(err instanceof Error ? err.message : err) });
-      break; 
+      result.errors.push({
+        context: `fetch page ${currentPage}`,
+        message: String(err instanceof Error ? err.message : err),
+      });
+      break;
     }
   }
 
