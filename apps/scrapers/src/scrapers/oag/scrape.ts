@@ -1,8 +1,5 @@
 import type { Page } from 'playwright';
-import {
-  gotoWithPoliteness,
-  scraperPolicy,
-} from '../../shared/politeness.js';
+import { gotoWithPoliteness, scraperPolicy } from '../../shared/politeness.js';
 import {
   OAG_BASE_URL,
   OAG_SCRAPER_CONFIG,
