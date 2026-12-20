@@ -83,7 +83,7 @@ function ruleMatches(rule: RobotsRule, path: string): boolean {
     .split('*')
     .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('.*');
-  const anchored = endAnchored ? `^${expression}$` : `^${expression}`;
+  const anchored = `^${expression}${endAnchored ? '$' : ''}`;
   return new RegExp(anchored).test(path);
 }
 
@@ -117,15 +117,17 @@ export function isAllowedByRobots(
     .filter((rule) => ruleMatches(rule, path))
     .sort((a, b) => {
       const lengthDifference =
-        b.path.replace(/[*$]/g, '').length -
-        a.path.replace(/[*$]/g, '').length;
+        b.path.replace(/[*$]/g, '').length - a.path.replace(/[*$]/g, '').length;
       return lengthDifference || Number(b.allow) - Number(a.allow);
     });
 
   return applicableRules[0]?.allow ?? true;
 }
 
-async function robotsGroups(url: URL, policy: ScraperPolicy): Promise<RobotsGroup[]> {
+async function robotsGroups(
+  url: URL,
+  policy: ScraperPolicy,
+): Promise<RobotsGroup[]> {
   const robotsUrl = `${url.origin}/robots.txt`;
   let pending = robotsCache.get(robotsUrl);
   if (!pending) {
@@ -164,7 +166,10 @@ export async function assertRobotsAllowed(
   }
 }
 
-async function waitForHostSlot(hostname: string, delayMs: number): Promise<void> {
+async function waitForHostSlot(
+  hostname: string,
+  delayMs: number,
+): Promise<void> {
   if (process.env['NODE_ENV'] === 'test') return;
   const scheduledAt = nextRequestAt.get(hostname) ?? 0;
   const startAt = Math.max(Date.now(), scheduledAt);
@@ -186,7 +191,8 @@ export async function fetchWithPoliteness(
     await waitForHostSlot(url.hostname, policy.delayMs);
     try {
       const headers = new Headers(init.headers);
-      if (!headers.has('User-Agent')) headers.set('User-Agent', policy.userAgent);
+      if (!headers.has('User-Agent'))
+        headers.set('User-Agent', policy.userAgent);
       const response = await fetch(rawUrl, {
         ...init,
         headers,

@@ -4,10 +4,7 @@ import { rm } from 'node:fs/promises';
 import { scraperPolicy } from '../../shared/politeness.js';
 import { COB_CATEGORIES, type CobCategoryConfig } from './config.js';
 import { downloadPdf } from './download.js';
-import {
-  findExistingSourceUrls,
-  persistCobReportWithLog,
-} from './persist.js';
+import { findExistingSourceUrls, persistCobReportWithLog } from './persist.js';
 import { scrapeCategory } from './scrape.js';
 import type { ScrapeRunSummary } from './types.js';
 

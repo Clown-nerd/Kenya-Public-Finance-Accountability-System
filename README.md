@@ -69,9 +69,13 @@ Migrations create the following tables:
 
 The current schema is defined in `001_initial_schema.sql`, `002_cob_reports_table.sql`, and `003_gazette_issues.sql` under `apps/api/src/db/migrations`.
 
+All monetary amounts are whole Kenyan shillings (KES) stored as PostgreSQL `BIGINT`; values are not represented in thousands or millions.
+
 ### Migration numbering
 
 The inherited migration set was numbered `001`, `004`, and `005`; files for `002` and `003` were missing. The COB and Gazette migrations have been renumbered consecutively as `002` and `003`. For fresh databases, `npm run migrate` applies all SQL files in order and stores each file's checksum. It fails on numbering gaps, unknown/legacy migration records, missing checksums, or a checksum mismatch. Existing databases recorded by the old runner have no checksums and require a backed-up, reviewed migration-history conversion before use with this runner.
+
+Migration `004_audit_log_chain.sql` adds the audit-log hash chain. New audit entries are serialized under a transaction-scoped PostgreSQL advisory lock and include their previous hash; a trigger rejects updates and deletes with an explicit error. Verify the complete chain with `npm run verify:audit-log`.
 
 ## Running scrapers
 
@@ -85,6 +89,8 @@ npm run scrape:gazette
 ```
 
 OAG, COB, and Gazette downloads use `STORAGE_ROOT` (default `./storage`) and write report metadata to PostgreSQL. PPRA currently prints an extraction summary and validation errors; it does not save contracts. Runs make live requests to the source sites, so run them deliberately and observe the sites' terms and availability.
+
+The scrapers send a descriptive `SCRAPER_USER_AGENT`, check each requested path against the source site's `robots.txt` (and fail closed if the policy cannot be retrieved), wait between requests, and retry transient failures with exponential backoff. Tune `SCRAPER_DELAY_MS`, `SCRAPER_MAX_RETRIES`, and `SCRAPER_USER_AGENT` in `.env`. To run all scrapers on a cron schedule, set `SCRAPER_SCHEDULE_CRON` and start `npm run schedule:scrapers`; the scheduler is opt-in and does not run automatically with the API.
 
 ## Development checks
 
@@ -101,7 +107,9 @@ The automated CI workflow runs dependency installation, lint, typecheck, and tes
 
 - The API currently exposes only liveness and placeholder readiness routes.
 - The database schema and checksum-verified migration runner are present.
+- Audit-log entries are append-only and linked by a verifiable SHA-256 chain; `npm run verify:audit-log` checks the stored links and entry hashes.
 - OAG, COB, PPRA, and Gazette scraper code is organized under `apps/scrapers`; the CLI commands invoke the existing implementations.
-- PPRA extraction is not persisted. Scraper failures and persistence are not yet coordinated through a shared transaction.
+- OAG, COB, and Gazette record writes and audit entries commit together; a failed write removes the newly downloaded PDF. PPRA extraction is not persisted.
+- PostgreSQL integration tests exercise OAG transaction rollback and audit-log immutability/hash-chain verification in CI.
 - There are no production data seeds. The previous development seed contained fabricated entities and anomaly assertions and has been removed to avoid presenting invented data as real findings.
 - Anomaly detection, a public dashboard, authenticated review/escalation workflows, and a data correction process are not implemented.

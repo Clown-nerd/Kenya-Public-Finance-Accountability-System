@@ -38,9 +38,9 @@ describe('robots.txt policy', () => {
     expect(isAllowedByRobots(groups, 'OtherBot/1.0', '/files/report.pdf')).toBe(
       false,
     );
-    expect(isAllowedByRobots(groups, 'OtherBot/1.0', '/files/report.pdf?raw')).toBe(
-      true,
-    );
+    expect(
+      isAllowedByRobots(groups, 'OtherBot/1.0', '/files/report.pdf?raw'),
+    ).toBe(true);
   });
 });
 

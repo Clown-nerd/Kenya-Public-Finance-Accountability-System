@@ -18,10 +18,7 @@
  */
 
 import type { Page } from 'playwright';
-import {
-  gotoWithPoliteness,
-  scraperPolicy,
-} from '../../shared/politeness.js';
+import { gotoWithPoliteness, scraperPolicy } from '../../shared/politeness.js';
 import { GAZETTE_BASE_URL, GAZETTE_SCRAPER_CONFIG } from './config.js';
 import { ScrapedGazetteRowSchema, type ScrapedGazetteRow } from './types.js';
 

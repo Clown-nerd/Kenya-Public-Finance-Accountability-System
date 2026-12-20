@@ -35,3 +35,5 @@ jobs:
       - run: npm run typecheck
       - run: npm run migrate
       - run: npm test
+        env:
+          INTEGRATION_TESTS: '1'

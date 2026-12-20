@@ -6,10 +6,7 @@
  */
 
 import type { Page } from 'playwright';
-import {
-  gotoWithPoliteness,
-  scraperPolicy,
-} from '../../shared/politeness.js';
+import { gotoWithPoliteness, scraperPolicy } from '../../shared/politeness.js';
 import {
   COB_BASE_URL,
   COB_SCRAPER_CONFIG,

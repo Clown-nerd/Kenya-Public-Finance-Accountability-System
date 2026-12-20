@@ -20,6 +20,8 @@
     "scripts/migrate.ts",
     "scripts/migration-validation.ts",
     "scripts/scrape.ts",
+    "scripts/schedule-scrapers.ts",
+    "scripts/verify-audit-log.ts",
     "vitest.config.ts"
   ],
   "exclude": ["node_modules"]

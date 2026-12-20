@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fetchWithPoliteness, scraperPolicy } from '../../shared/politeness.js';
 import { GAZETTE_SCRAPER_CONFIG } from './config.js';
@@ -72,7 +72,19 @@ export async function downloadPdf(
   const filePath = buildStoragePath(storageRoot, row);
 
   await mkdir(path.dirname(filePath), { recursive: true });
-  await writeFile(filePath, buffer, { flag: 'wx' });
+  try {
+    await writeFile(filePath, buffer, { flag: 'wx' });
+  } catch (error) {
+    if (
+      typeof error !== 'object' ||
+      error === null ||
+      !('code' in error) ||
+      error.code !== 'EEXIST'
+    ) {
+      await rm(filePath, { force: true });
+    }
+    throw error;
+  }
 
   return { filePath, contentHash, byteLength: buffer.length };
 }
